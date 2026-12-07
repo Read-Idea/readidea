@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>번역 리뷰 콘솔</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Work+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f4f8;
+    --surface: #ffffff;
+    --surface-raised: #ffffff;
+    --border: #e1e3eb;
+    --border-soft: #ebedf3;
+    --ink: #1c1f2a;
+    --ink-muted: #5b6072;
+    --ink-faint: #90949f;
+    --accent: #5b4fe0;
+    --accent-ink: #4238b8;
+    --accent-soft: #ece9fc;
+    --good: #16845e;
+    --good-soft: #dcf3e9;
+    --warn: #a5690c;
+    --warn-soft: #fbead1;
+    --info: #2057a6;
+    --info-soft: #e1edfb;
+    --neutral: #5b6072;
+    --neutral-soft: #ebedf3;
+    --danger: #b3261e;
+    --danger-soft: #fbe6e4;
+    --shadow: 0 1px 2px rgba(20, 22, 34, 0.06), 0 8px 24px rgba(20, 22, 34, 0.05);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171f; --surface: #1c1f29; --surface-raised: #232734; --border: #30343f;
+      --border-soft: #292d38; --ink: #eceef4; --ink-muted: #a3a8b8; --ink-faint: #70758a;
+      --accent: #8d84f5; --accent-ink: #cfc9ff; --accent-soft: #2a2654; --good: #4fcf9d;
+      --good-soft: #163428; --warn: #e3ab52; --warn-soft: #3a2c13; --info: #6fa8e8;
+      --info-soft: #152a40; --neutral: #a3a8b8; --neutral-soft: #262a35;
+      --danger: #f08b85; --danger-soft: #3a1f1d;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171f; --surface: #1c1f29; --surface-raised: #232734; --border: #30343f;
+    --border-soft: #292d38; --ink: #eceef4; --ink-muted: #a3a8b8; --ink-faint: #70758a;
+    --accent: #8d84f5; --accent-ink: #cfc9ff; --accent-soft: #2a2654; --good: #4fcf9d;
+    --good-soft: #163428; --warn: #e3ab52; --warn-soft: #3a2c13; --info: #6fa8e8;
+    --info-soft: #152a40; --neutral: #a3a8b8; --neutral-soft: #262a35;
+    --danger: #f08b85; --danger-soft: #3a1f1d;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Work Sans", -apple-system, "Noto Sans KR", sans-serif;
+    padding: 24px 16px 64px;
+    display: flex; flex-direction: column; gap: 20px; min-height: 100%;
+  }
+  h1, h2, h3 { font-family: "Sora", "Work Sans", sans-serif; text-wrap: balance; margin: 0; }
+  .wrap { width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  code, .mono { font-family: "JetBrains Mono", monospace; }
+  [hidden] { display: none !important; }
+
+  /* 로그인 게이트 */
+  .login-screen { max-width: 380px; margin: 10vh auto; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+  .login-card h1 { font-size: 19px; }
+  .login-card p { margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.5; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+  .field input {
+    border: 1px solid var(--border); background: var(--surface-raised); color: var(--ink);
+    border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit;
+  }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .login-msg { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
+  .login-msg.error { background: var(--danger-soft); color: var(--danger); }
+  .login-msg.info { background: var(--info-soft); color: var(--info); }
+  .access-denied { text-align: center; }
+  .access-denied .big { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+
+  .example-banner {
+    background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent);
+    border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  }
+  .example-banner button { flex-shrink: 0; }
+
+  header.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  header.page-head h1 { font-size: 22px; color: var(--ink); }
+  header.page-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13.5px; }
+
+  .summary-row { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px; }
+  @media (max-width: 760px) { .summary-row { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); }
+  .tile .num { font-family: "Sora", sans-serif; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .label { font-size: 12.5px; color: var(--ink-muted); }
+  .tile.none .num { color: var(--ink-faint); }
+  .tile.pending .num { color: var(--warn); }
+  .tile.briefed .num { color: var(--info); }
+  .tile.approved .num { color: var(--accent); }
+  .tile.applied .num { color: var(--good); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+    border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; transition: border-color .15s, color .15s, background .15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--ink); }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip .count { font-variant-numeric: tabular-nums; opacity: .8; }
+
+  .right-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type="search"] {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; font-family: inherit; width: 200px;
+  }
+  input[type="search"]:focus, textarea:focus, input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  button {
+    font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    padding: 8px 14px; cursor: pointer; transition: transform .08s ease, border-color .15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--accent); padding: 6px 8px; }
+  button.small { padding: 5px 10px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 980px; }
+  thead th {
+    text-align: left; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-faint); font-weight: 600; padding: 12px 14px; border-bottom: 1px solid var(--border);
+    background: var(--border-soft); position: sticky; top: 0;
+  }
+  tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border-soft); font-size: 13px; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--border-soft); }
+  .key-cell { white-space: nowrap; }
+  .key-cell .screen-tag { display: block; font-size: 11px; color: var(--ink-faint); margin-top: 3px; }
+  .ko-cell { color: var(--ink-muted); max-width: 190px; }
+  .en-cell { max-width: 220px; }
+  .en-current { color: var(--ink); }
+  .en-proposed-wrap { display: flex; flex-direction: column; gap: 6px; max-width: 230px; }
+  .en-proposed-text { color: var(--accent-ink); font-weight: 500; }
+  .en-empty { color: var(--ink-faint); font-style: italic; }
+  textarea.edit-box {
+    width: 100%; min-height: 54px; resize: vertical; border: 1px solid var(--accent); border-radius: 6px;
+    padding: 6px 8px; font-family: inherit; font-size: 13px; color: var(--ink); background: var(--surface-raised);
+  }
+  .edit-actions { display: flex; gap: 6px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.none { background: var(--neutral-soft); color: var(--neutral); }
+  .badge.pending { background: var(--warn-soft); color: var(--warn); }
+  .badge.briefed { background: var(--info-soft); color: var(--info); }
+  .badge.approved { background: var(--accent-soft); color: var(--accent-ink); }
+  .badge.applied { background: var(--good-soft); color: var(--good); }
+
+  .note-cell { min-width: 150px; }
+  .note-row { display: flex; align-items: flex-start; gap: 6px; }
+  .note-row input[type="checkbox"] { margin-top: 3px; width: 15px; height: 15px; accent-color: var(--accent); flex-shrink: 0; }
+  .note-text { border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 12px; font-family: inherit; padding: 2px 4px; border-radius: 5px; width: 100%; }
+  .note-text:hover, .note-text:focus { border-color: var(--border); background: var(--surface-raised); }
+  .note-text.checked { color: var(--ink); }
+
+  footer.hint { font-size: 12px; color: var(--ink-faint); text-align: center; padding-top: 4px; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(10,11,16,.5); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--surface); border-radius: 16px; border: 1px solid var(--border); width: 100%; max-width: 640px; max-height: 84vh; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+  .modal-head { padding: 18px 20px; border-bottom: 1px solid var(--border-soft); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .modal-head h2 { font-size: 17px; }
+  .modal-head p { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+  .modal-body { padding: 14px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .modal-foot { padding: 14px 20px; border-top: 1px solid var(--border-soft); display: flex; justify-content: flex-end; gap: 8px; }
+  .diff-card { border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .diff-card .k { font-size: 11px; color: var(--ink-faint); display: flex; justify-content: space-between; gap: 8px; }
+  .diff-line { display: flex; gap: 8px; font-size: 13px; align-items: baseline; }
+  .diff-line .tag { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 6px; flex-shrink: 0; margin-top: 2px; }
+  .diff-line.before .tag { background: var(--neutral-soft); color: var(--ink-faint); }
+  .diff-line.after .tag { background: var(--good-soft); color: var(--good); }
+  .diff-line.before span.txt { color: var(--ink-faint); text-decoration: line-through; }
+  .diff-line.after span.txt { color: var(--ink); font-weight: 500; }
+  .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 30px 10px; }
+  .spinner-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 60px 10px; }
+</style>
+</head>
+<body>
+
+<!-- 로그인 게이트 -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card" id="loginCardStep1">
+    <h1>번역 리뷰 콘솔</h1>
+    <p>관리자 이메일로 로그인 코드를 받아 입력하세요.</p>
+    <div class="field">
+      <label for="loginEmail">이메일</label>
+      <input type="email" id="loginEmail" placeholder="admin@example.com" autocomplete="email">
+    </div>
+    <div class="login-msg" id="loginMsg1" hidden></div>
+    <button class="primary" id="sendCodeBtn" onclick="sendCode()">로그인 코드 받기</button>
+  </div>
+  <div class="login-card" id="loginCardStep2" hidden>
+    <h1>코드 입력</h1>
+    <p id="codeSentTo"></p>
+    <div class="field">
+      <label for="loginCode">6자리 코드</label>
+      <input type="text" id="loginCode" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
+    </div>
+    <div class="login-msg" id="loginMsg2" hidden></div>
+    <button class="primary" id="verifyCodeBtn" onclick="verifyCode()">로그인</button>
+    <button class="ghost" onclick="backToEmail()">이메일 다시 입력</button>
+  </div>
+</div>
+
+<!-- 권한 없음 -->
+<div class="login-screen" id="deniedScreen" hidden>
+  <div class="login-card access-denied">
+    <div class="big">이 계정은 관리자 권한이 없어요.</div>
+    <p>번역 리뷰 콘솔은 지정된 관리자 계정으로만 접근할 수 있어요.</p>
+    <button onclick="signOut()">로그아웃</button>
+  </div>
+</div>
+
+<!-- 메인 콘솔 -->
+<div class="wrap" id="mainApp" hidden>
+
+  <div class="example-banner" id="loadMsg">
+    데이터를 불러오는 중…
+  </div>
+
+  <header class="page-head">
+    <div>
+      <h1>번역 리뷰 콘솔</h1>
+      <p>영문 번역을 화면별로 확인하고, 수정 제안 → 브리핑 → 승인 → 적용 순서로 반영합니다.</p>
+    </div>
+    <div class="right-controls">
+      <input type="search" id="searchInput" placeholder="키 또는 텍스트 검색" oninput="render()">
+      <button class="primary" id="briefBtn" onclick="openBriefModal()">브리핑 요청</button>
+      <button class="ghost" onclick="signOut()">로그아웃</button>
+    </div>
+  </header>
+
+  <div class="summary-row" id="summaryRow"></div>
+
+  <div class="toolbar">
+    <div class="chip-row" id="screenChips"></div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:17%">키 / 화면</th>
+            <th style="width:14%">한국어</th>
+            <th style="width:16%">현재 영문</th>
+            <th style="width:20%">수정 제안</th>
+            <th style="width:10%">상태</th>
+            <th style="width:17%">비고</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="hint">행에서 "제안 입력"으로 영문을 수정하면 "수정됨(대기)"로 저장돼요. 실제 게임에는 브리핑→승인→Claude 반영을 거쳐야 적용돼요. 비고는 승인 흐름과 별개로 언제든 체크/메모 가능해요.</footer>
+</div>
+
+<div class="modal-backdrop" id="briefModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2>수정 제안 브리핑</h2>
+        <p id="briefSubtitle">대기 중인 수정 제안을 수정 전 → 수정 후로 모아봤어요.</p>
+      </div>
+      <button class="ghost" onclick="closeBriefModal()">닫기</button>
+    </div>
+    <div class="modal-body" id="briefBody"></div>
+    <div class="modal-foot" id="briefFoot"></div>
+  </div>
+</div>
+
+<script>
+  // ── Supabase 연결 설정 (anon/publishable key — RLS로 보호되는 공개 키, 클라이언트 노출 안전) ──
+  const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_CWiW055lJpXG_Z_-oHPLTg_2c4F_SdE";
+  const ADMIN_UUID = "69c51722-896d-42eb-98ac-a26d60bac298";
+  const SESSION_KEY = "bb_translation_console_session";
+
+  const STATUS_META = {
+    none:     { label: "없음",        cls: "none" },
+    pending:  { label: "수정됨(대기)", cls: "pending" },
+    briefed:  { label: "브리핑됨",     cls: "briefed" },
+    approved: { label: "승인됨",       cls: "approved" },
+    applied:  { label: "적용완료",     cls: "applied" },
+  };
+
+  let rows = [];
+  let session = null; // { access_token, refresh_token, user }
+  let activeScreen = "전체";
+  let editingKey = null;
+  let pendingEmail = "";
+
+  // ── Auth (Supabase email OTP — 비밀번호 없이 이메일로 받은 6자리 코드로 로그인) ──
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function setSession(s) {
+    session = s;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function clearSession() {
+    session = null;
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  function showMsg(id, text, kind) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = "login-msg " + kind;
+    el.hidden = false;
+  }
+
+  async function sendCode() {
+    const email = document.getElementById("loginEmail").value.trim();
+    if (!email) { showMsg("loginMsg1", "이메일을 입력해주세요.", "error"); return; }
+    const btn = document.getElementById("sendCodeBtn");
+    btn.disabled = true;
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email, create_user: false }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showMsg("loginMsg1", "코드 발송 실패: " + (err.msg || err.error_description || res.status), "error");
+        btn.disabled = false;
+        return;
+      }
+      pendingEmail = email;
+      document.getElementById("codeSentTo").textContent = email + "로 보낸 6자리 코드를 입력해주세요.";
+      document.getElementById("loginCardStep1").hidden = true;
+      document.getElementById("loginCardStep2").hidden = false;
+    } catch (e) {
+      showMsg("loginMsg1", "네트워크 오류: " + e.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function verifyCode() {
+    const token = document.getElementById("loginCode").value.trim();
+    if (!token) { showMsg("loginMsg2", "코드를 입력해주세요.", "error"); return; }
+    const btn = document.getElementById("verifyCodeBtn");
+    btn.disabled = true;
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email: pendingEmail, token, type: "email" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        showMsg("loginMsg2", "코드 확인 실패: " + (data.msg || data.error_description || "코드를 다시 확인해주세요."), "error");
+        btn.disabled = false;
+        return;
+      }
+      setSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
+      await afterLogin();
+    } catch (e) {
+      showMsg("loginMsg2", "네트워크 오류: " + e.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function backToEmail() {
+    document.getElementById("loginCardStep2").hidden = true;
+    document.getElementById("loginCardStep1").hidden = false;
+  }
+
+  function signOut() {
+    clearSession();
+    document.getElementById("mainApp").hidden = true;
+    document.getElementById("deniedScreen").hidden = true;
+    document.getElementById("loginScreen").hidden = false;
+    document.getElementById("loginCardStep1").hidden = false;
+    document.getElementById("loginCardStep2").hidden = true;
+  }
+
+  async function afterLogin() {
+    if (!session || !session.user || session.user.id !== ADMIN_UUID) {
+      document.getElementById("loginScreen").hidden = true;
+      document.getElementById("deniedScreen").hidden = false;
+      return;
+    }
+    document.getElementById("loginScreen").hidden = true;
+    document.getElementById("mainApp").hidden = false;
+    await loadData();
+  }
+
+  // ── 데이터 (Supabase REST / PostgREST) ──
+  function restHeaders(extra) {
+    return Object.assign({
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: "Bearer " + session.access_token,
+      "Content-Type": "application/json",
+    }, extra || {});
+  }
+
+  async function loadData() {
+    const msg = document.getElementById("loadMsg");
+    try {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/translation_reviews?select=*&order=screen,key", {
+        headers: restHeaders(),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      rows = data.map(r => ({
+        key: r.key, screen: r.screen, ko: r.korean, currentEn: r.current_en,
+        proposedEn: r.proposed_en || "", status: r.status, note: r.note || "", noteChecked: r.note_checked,
+      }));
+      msg.hidden = true;
+      render();
+    } catch (e) {
+      msg.textContent = "데이터를 불러오지 못했어요: " + e.message;
+    }
+  }
+
+  async function patchRow(key, patch) {
+    patch.updated_at = new Date().toISOString();
+    const res = await fetch(SUPABASE_URL + "/rest/v1/translation_reviews?key=eq." + encodeURIComponent(key), {
+      method: "PATCH",
+      headers: restHeaders({ Prefer: "return=minimal" }),
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      alert("저장 실패: " + err);
+      return false;
+    }
+    return true;
+  }
+
+  async function patchManyStatus(keys, status) {
+    if (keys.length === 0) return true;
+    const filter = keys.map(k => `"${k.replace(/"/g, '\\"')}"`).join(",");
+    const res = await fetch(SUPABASE_URL + "/rest/v1/translation_reviews?key=in.(" + encodeURIComponent(filter) + ")", {
+      method: "PATCH",
+      headers: restHeaders({ Prefer: "return=minimal" }),
+      body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      alert("저장 실패: " + err);
+      return false;
+    }
+    return true;
+  }
+
+  // ── 렌더링 ──
+  function screenList() {
+    return ["전체", ...new Set(rows.map(r => r.screen))];
+  }
+  function counts() {
+    const c = { none: 0, pending: 0, briefed: 0, approved: 0, applied: 0 };
+    rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
+    return c;
+  }
+  function renderSummary() {
+    const c = counts();
+    const tiles = [
+      { k: "pending", label: "수정됨(대기)" },
+      { k: "briefed", label: "브리핑됨" },
+      { k: "approved", label: "승인됨" },
+      { k: "applied", label: "적용완료" },
+      { k: "none", label: "전체 키", total: true },
+    ];
+    document.getElementById("summaryRow").innerHTML = tiles.map(t => {
+      const num = t.total ? rows.length : (c[t.k] || 0);
+      return `<div class="tile ${t.k}"><div class="num">${num}</div><div class="label">${t.total ? "전체 키" : t.label}</div></div>`;
+    }).join("");
+  }
+  function renderChips() {
+    const c = {};
+    rows.forEach(r => { c[r.screen] = (c[r.screen] || 0) + 1; });
+    const names = screenList();
+    document.getElementById("screenChips").innerHTML = names.map(n => {
+      const count = n === "전체" ? rows.length : (c[n] || 0);
+      const active = n === activeScreen ? "active" : "";
+      return `<button type="button" class="chip ${active}" onclick="setScreen('${n.replace(/'/g, "\\'")}')">${escapeHtml(n)} <span class="count">${count}</span></button>`;
+    }).join("");
+  }
+  function setScreen(name) { activeScreen = name; render(); }
+  function escapeHtml(s) {
+    return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+  }
+
+  function renderTable() {
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    const filtered = rows.filter(r => {
+      if (activeScreen !== "전체" && r.screen !== activeScreen) return false;
+      if (!q) return true;
+      return r.key.toLowerCase().includes(q) || r.ko.includes(q) || r.currentEn.toLowerCase().includes(q) || r.proposedEn.toLowerCase().includes(q);
+    });
+    if (filtered.length === 0) {
+      document.getElementById("tableBody").innerHTML = `<tr><td colspan="6" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
+      return;
+    }
+    document.getElementById("tableBody").innerHTML = filtered.map(r => {
+      const meta = STATUS_META[r.status] || STATUS_META.none;
+      const isEditing = editingKey === r.key;
+      let proposedCell;
+      if (isEditing) {
+        proposedCell = `<div class="en-proposed-wrap">
+            <textarea class="edit-box" id="editbox-${cssId(r.key)}">${escapeHtml(r.proposedEn)}</textarea>
+            <div class="edit-actions">
+              <button class="small primary" onclick="saveEdit('${jsKey(r.key)}')">저장</button>
+              <button class="small" onclick="cancelEdit()">취소</button>
+            </div></div>`;
+      } else if (r.proposedEn) {
+        proposedCell = `<div class="en-proposed-wrap">
+            <div class="en-proposed-text">${escapeHtml(r.proposedEn)}</div>
+            <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">다시 수정</button></div></div>`;
+      } else {
+        proposedCell = `<div class="en-proposed-wrap">
+            <div class="en-empty">수정 없음</div>
+            <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">제안 입력</button></div></div>`;
+      }
+      return `<tr>
+        <td class="key-cell"><code>${escapeHtml(r.key)}</code><span class="screen-tag">${escapeHtml(r.screen)}</span></td>
+        <td class="ko-cell">${escapeHtml(r.ko) || '<span class="en-empty">—</span>'}</td>
+        <td class="en-cell"><div class="en-current">${escapeHtml(r.currentEn) || '<span class="en-empty">(빈 값)</span>'}</div></td>
+        <td class="en-cell">${proposedCell}</td>
+        <td><span class="badge ${meta.cls}"><span class="dot"></span>${meta.label}</span></td>
+        <td class="note-cell">
+          <div class="note-row">
+            <input type="checkbox" ${r.noteChecked ? "checked" : ""} onchange="toggleNote('${jsKey(r.key)}')">
+            <input type="text" class="note-text ${r.noteChecked ? "checked" : ""}" value="${escapeHtml(r.note)}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  function cssId(key) { return key.replace(/[^a-zA-Z0-9_-]/g, "_"); }
+  function jsKey(key) { return key.replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
+
+  function startEdit(key) {
+    editingKey = key; render();
+    setTimeout(() => { const el = document.getElementById("editbox-" + cssId(key)); if (el) el.focus(); }, 0);
+  }
+  function cancelEdit() { editingKey = null; render(); }
+
+  async function saveEdit(key) {
+    const el = document.getElementById("editbox-" + cssId(key));
+    const val = el.value.trim();
+    const row = rows.find(r => r.key === key);
+    const newStatus = (val && val !== row.currentEn) ? "pending" : (row.status === "pending" ? "none" : row.status);
+    const ok = await patchRow(key, { proposed_en: val, status: newStatus });
+    if (ok) { row.proposedEn = val; row.status = newStatus; }
+    editingKey = null;
+    render();
+  }
+
+  async function toggleNote(key) {
+    const row = rows.find(r => r.key === key);
+    const next = !row.noteChecked;
+    const ok = await patchRow(key, { note_checked: next });
+    if (ok) row.noteChecked = next;
+    render();
+  }
+  async function editNote(key, val) {
+    const row = rows.find(r => r.key === key);
+    const ok = await patchRow(key, { note: val });
+    if (ok) row.note = val;
+  }
+
+  async function openBriefModal() {
+    const pending = rows.filter(r => r.status === "pending");
+    const body = document.getElementById("briefBody");
+    const foot = document.getElementById("briefFoot");
+    document.getElementById("briefSubtitle").textContent =
+      pending.length ? `${pending.length}개 항목 — Claude에게 "번역 콘솔 브리핑해줘"라고 말하면 이 목록을 보고 정리해줘요.` : "대기 중인 수정 제안이 없어요.";
+    if (pending.length === 0) {
+      body.innerHTML = `<div class="empty-state">지금은 "수정됨(대기)" 상태인 항목이 없어요.<br>표에서 "제안 입력"으로 먼저 수정해보세요.</div>`;
+      foot.innerHTML = `<button onclick="closeBriefModal()">닫기</button>`;
+    } else {
+      body.innerHTML = pending.map(r => `
+        <div class="diff-card">
+          <div class="k"><code>${escapeHtml(r.key)}</code><span>${escapeHtml(r.screen)}</span></div>
+          <div class="diff-line before"><span class="tag">전</span><span class="txt">${escapeHtml(r.currentEn) || "(빈 값)"}</span></div>
+          <div class="diff-line after"><span class="tag">후</span><span class="txt">${escapeHtml(r.proposedEn)}</span></div>
+        </div>`).join("");
+      foot.innerHTML = `<button onclick="closeBriefModal()">나중에</button>
+        <button class="primary" onclick="markBriefed()">브리핑 완료로 표시</button>`;
+      const ok = await patchManyStatus(pending.map(r => r.key), "briefed");
+      if (ok) pending.forEach(r => r.status = "briefed");
+    }
+    document.getElementById("briefModal").classList.add("open");
+    render();
+  }
+  function closeBriefModal() { document.getElementById("briefModal").classList.remove("open"); }
+  function markBriefed() { closeBriefModal(); render(); }
+
+  function render() { renderSummary(); renderChips(); renderTable(); }
+
+  // ── 시작 ──
+  (async function init() {
+    session = getSession();
+    if (session && session.access_token) {
+      await afterLogin();
+    }
+  })();
+</script>
+</body>
+</html>
