@@ -99,9 +99,11 @@
   header.page-head h1 { font-size: 22px; color: var(--ink); }
   header.page-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13.5px; }
 
-  .summary-row { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px; }
-  @media (max-width: 760px) { .summary-row { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); }
+  .summary-row { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; }
+  @media (max-width: 760px) { .summary-row { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); cursor: pointer; text-align: left; font: inherit; }
+  .tile:hover { border-color: var(--accent); }
+  .tile.tile-active { border-color: var(--accent); border-width: 2px; }
   .tile .num { font-family: "Sora", sans-serif; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .tile .label { font-size: 12.5px; color: var(--ink-muted); }
   .tile.none .num { color: var(--ink-faint); }
@@ -258,6 +260,9 @@
   <div class="toolbar">
     <div class="chip-row" id="screenChips"></div>
   </div>
+  <div class="toolbar">
+    <div class="chip-row" id="noteChips"></div>
+  </div>
 
   <div class="table-card">
     <div class="table-scroll">
@@ -312,6 +317,8 @@
   let rows = [];
   let session = null; // { access_token, refresh_token, user }
   let activeScreen = "전체";
+  let activeStatus = "전체";
+  let activeNoteFilter = "전체"; // "전체" | "checked" | "unchecked"
   let editingKey = null;
 
   // ── Auth (Supabase 이메일+비밀번호 로그인) ──
@@ -509,15 +516,18 @@
   function renderSummary() {
     const c = counts();
     const tiles = [
+      { k: "none", label: "없음" },
       { k: "pending", label: "수정됨(대기)" },
       { k: "briefed", label: "브리핑됨" },
       { k: "approved", label: "승인됨" },
       { k: "applied", label: "적용완료" },
-      { k: "none", label: "전체 키", total: true },
+      { k: "전체", label: "전체 키", total: true },
     ];
     document.getElementById("summaryRow").innerHTML = tiles.map(t => {
       const num = t.total ? rows.length : (c[t.k] || 0);
-      return `<div class="tile ${t.k}"><div class="num">${num}</div><div class="label">${t.total ? "전체 키" : t.label}</div></div>`;
+      const colorCls = t.total ? "none" : t.k;
+      const activeCls = activeStatus === t.k ? "tile-active" : "";
+      return `<button type="button" class="tile ${colorCls} ${activeCls}" onclick="setStatus('${t.k}')"><div class="num">${num}</div><div class="label">${t.label}</div></button>`;
     }).join("");
   }
   function renderChips() {
@@ -530,7 +540,21 @@
       return `<button type="button" class="chip ${active}" onclick="setScreen('${n.replace(/'/g, "\\'")}')">${escapeHtml(n)} <span class="count">${count}</span></button>`;
     }).join("");
   }
+  function renderNoteChips() {
+    const checkedCount = rows.filter(r => r.noteChecked).length;
+    const options = [
+      { k: "전체", label: "비고 전체", count: rows.length },
+      { k: "checked", label: "비고 체크됨", count: checkedCount },
+      { k: "unchecked", label: "비고 체크안됨", count: rows.length - checkedCount },
+    ];
+    document.getElementById("noteChips").innerHTML = options.map(o => {
+      const active = activeNoteFilter === o.k ? "active" : "";
+      return `<button type="button" class="chip ${active}" onclick="setNoteFilter('${o.k}')">${escapeHtml(o.label)} <span class="count">${o.count}</span></button>`;
+    }).join("");
+  }
   function setScreen(name) { activeScreen = name; render(); }
+  function setStatus(key) { activeStatus = (activeStatus === key) ? "전체" : key; render(); }
+  function setNoteFilter(key) { activeNoteFilter = key; render(); }
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
   }
@@ -539,6 +563,9 @@
     const q = document.getElementById("searchInput").value.trim().toLowerCase();
     const filtered = rows.filter(r => {
       if (activeScreen !== "전체" && r.screen !== activeScreen) return false;
+      if (activeStatus !== "전체" && r.status !== activeStatus) return false;
+      if (activeNoteFilter === "checked" && !r.noteChecked) return false;
+      if (activeNoteFilter === "unchecked" && r.noteChecked) return false;
       if (!q) return true;
       return r.key.toLowerCase().includes(q) || r.ko.includes(q) || r.currentEn.toLowerCase().includes(q) || r.proposedEn.toLowerCase().includes(q);
     });
@@ -558,9 +585,11 @@
               <button class="small" onclick="cancelEdit()">취소</button>
             </div></div>`;
       } else if (r.proposedEn) {
+        const cancelBtn = (r.status === "pending" || r.status === "briefed")
+          ? `<button class="small" onclick="cancelProposal('${jsKey(r.key)}')">제안 취소</button>` : "";
         proposedCell = `<div class="en-proposed-wrap">
             <div class="en-proposed-text">${escapeHtml(r.proposedEn)}</div>
-            <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">다시 수정</button></div></div>`;
+            <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">다시 수정</button>${cancelBtn}</div></div>`;
       } else {
         proposedCell = `<div class="en-proposed-wrap">
             <div class="en-empty">수정 없음</div>
@@ -599,6 +628,13 @@
     const ok = await patchRow(key, { proposed_en: val, status: newStatus });
     if (ok) { row.proposedEn = val; row.status = newStatus; }
     editingKey = null;
+    render();
+  }
+
+  async function cancelProposal(key) {
+    const row = rows.find(r => r.key === key);
+    const ok = await patchRow(key, { proposed_en: "", status: "none" });
+    if (ok) { row.proposedEn = ""; row.status = "none"; }
     render();
   }
 
@@ -642,7 +678,7 @@
   function closeBriefModal() { document.getElementById("briefModal").classList.remove("open"); }
   function markBriefed() { closeBriefModal(); render(); }
 
-  function render() { renderSummary(); renderChips(); renderTable(); }
+  function render() { renderSummary(); renderChips(); renderNoteChips(); renderTable(); }
 
   // ── 시작 ──
   (async function init() {
