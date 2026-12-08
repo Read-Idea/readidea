@@ -86,6 +86,7 @@
   .login-msg.info { background: var(--info-soft); color: var(--info); }
   .access-denied { text-align: center; }
   .access-denied .big { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .login-divider { text-align: center; font-size: 11.5px; color: var(--ink-faint); position: relative; margin: 2px 0; }
 
   .example-banner {
     background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent);
@@ -219,6 +220,8 @@
     </div>
     <div class="login-msg" id="loginMsg1" hidden></div>
     <button class="primary" id="loginBtn" onclick="login()">로그인</button>
+    <div class="login-divider">또는</div>
+    <button id="googleLoginBtn" onclick="signInWithGoogle()">Google로 로그인</button>
   </div>
 </div>
 
@@ -366,6 +369,62 @@
     document.getElementById("mainApp").hidden = true;
     document.getElementById("deniedScreen").hidden = true;
     document.getElementById("loginScreen").hidden = false;
+  }
+
+  // ── Auth (Google OAuth, PKCE — SDK 없이 raw fetch) ──
+  const OAUTH_VERIFIER_KEY = "bb_translation_console_oauth_verifier";
+  function base64UrlEncode(bytes) {
+    let str = btoa(String.fromCharCode(...bytes));
+    return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function randomVerifier() {
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    return base64UrlEncode(arr);
+  }
+  async function sha256Base64Url(input) {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+    return base64UrlEncode(new Uint8Array(hash));
+  }
+
+  async function signInWithGoogle() {
+    const verifier = randomVerifier();
+    localStorage.setItem(OAUTH_VERIFIER_KEY, verifier);
+    const challenge = await sha256Base64Url(verifier);
+    const redirectTo = window.location.origin + window.location.pathname;
+    window.location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google"
+      + "&redirect_to=" + encodeURIComponent(redirectTo)
+      + "&code_challenge=" + encodeURIComponent(challenge)
+      + "&code_challenge_method=s256";
+  }
+
+  async function handleOAuthCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const error = params.get("error_description") || params.get("error");
+    if (!code && !error) return false;
+    history.replaceState({}, document.title, window.location.pathname);
+    if (error) { showMsg("loginMsg1", "구글 로그인 실패: " + error, "error"); return true; }
+    const verifier = localStorage.getItem(OAUTH_VERIFIER_KEY);
+    localStorage.removeItem(OAUTH_VERIFIER_KEY);
+    if (!verifier) { showMsg("loginMsg1", "로그인 세션이 만료됐어요. 다시 시도해주세요.", "error"); return true; }
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=pkce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        showMsg("loginMsg1", "구글 로그인 실패: " + (data.msg || data.error_description || res.status), "error");
+        return true;
+      }
+      setSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
+      await afterLogin();
+    } catch (e) {
+      showMsg("loginMsg1", "네트워크 오류: " + e.message, "error");
+    }
+    return true;
   }
 
   async function afterLogin() {
@@ -587,6 +646,8 @@
 
   // ── 시작 ──
   (async function init() {
+    const handledOAuth = await handleOAuthCallback();
+    if (handledOAuth) return;
     session = getSession();
     if (session && session.access_token) {
       await afterLogin();
