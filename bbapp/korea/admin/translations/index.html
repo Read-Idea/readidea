@@ -295,7 +295,7 @@
   // ── Supabase 연결 설정 (anon/publishable key — RLS로 보호되는 공개 키, 클라이언트 노출 안전) ──
   const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_CWiW055lJpXG_Z_-oHPLTg_2c4F_SdE";
-  const ADMIN_UUID = "69c51722-896d-42eb-98ac-a26d60bac298";
+  const ADMIN_UUIDS = ["69c51722-896d-42eb-98ac-a26d60bac298", "063ed3eb-2ec4-4757-982d-480cbcc9cb2d"];
   const SESSION_KEY = "bb_translation_console_session";
 
   const STATUS_META = {
@@ -369,7 +369,7 @@
   }
 
   async function afterLogin() {
-    if (!session || !session.user || session.user.id !== ADMIN_UUID) {
+    if (!session || !session.user || !ADMIN_UUIDS.includes(session.user.id)) {
       document.getElementById("loginScreen").hidden = true;
       document.getElementById("deniedScreen").hidden = false;
       return;
