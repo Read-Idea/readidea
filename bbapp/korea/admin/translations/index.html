@@ -483,15 +483,34 @@
     }, extra || {});
   }
 
+  // PostgREST가 Range 헤더 없는 요청엔 기본 1000행 캡을 거는 경우가 있어서(2026-12-15,
+  // 전체 1788행인데 콘솔엔 1000개로 보이던 버그), content-range 응답 헤더("0-999/1788")로
+  // 전체 개수를 보고 남은 만큼 Range를 올려가며 끝까지 받아온다.
+  async function fetchAllRows(baseUrl) {
+    const pageSize = 1000;
+    let all = [];
+    let offset = 0;
+    while (true) {
+      const res = await fetch(baseUrl, {
+        // count=exact가 없으면 content-range의 total이 "*"로 와서 전체 개수를 알 수 없음
+        headers: restHeaders({ Range: offset + "-" + (offset + pageSize - 1), Prefer: "count=exact" }),
+      });
+      if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
+      const page = await res.json();
+      all = all.concat(page);
+      const contentRange = res.headers.get("content-range") || "";
+      const total = parseInt(contentRange.split("/")[1], 10);
+      offset += page.length;
+      if (page.length < pageSize || !Number.isFinite(total) || offset >= total) break;
+    }
+    return all;
+  }
+
   async function loadData() {
     const msg = document.getElementById("loadMsg");
     try {
       await ensureFreshSession();
-      const res = await fetch(SUPABASE_URL + "/rest/v1/translation_reviews?select=*&order=screen,key", {
-        headers: restHeaders(),
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
+      const data = await fetchAllRows(SUPABASE_URL + "/rest/v1/translation_reviews?select=*&order=screen,key");
       rows = data.map(r => ({
         key: r.key, screen: r.screen, ko: r.korean, currentEn: r.current_en,
         proposedEn: r.proposed_en || "", status: r.status, note: r.note || "", noteChecked: r.note_checked,
