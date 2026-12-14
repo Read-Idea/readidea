@@ -113,7 +113,7 @@
   .tile.applied .num { color: var(--good); }
 
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 10px 12px; padding-top: 5px; }
   .chip {
     border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
     border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
@@ -124,6 +124,16 @@
   .chip .count { font-variant-numeric: tabular-nums; opacity: .8; }
   .chip.chip-quest { border-color: var(--accent-ink); color: var(--accent-ink); font-weight: 700; }
   .chip.chip-quest.active { color: #fff; }
+
+  /* 미착수(status=none 이면서 비고도 체크 안 된) 개수 — 카톡 안읽음 뱃지 스타일, 2026-12-15 */
+  .chip-slot { position: relative; display: inline-flex; }
+  .badge-unread {
+    position: absolute; top: -6px; right: -6px;
+    min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+    border-radius: 999px; background: var(--danger); color: #fff;
+    font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+    font-variant-numeric: tabular-nums; border: 1.5px solid var(--surface); pointer-events: none;
+  }
 
   .quest-sub-wrap {
     border: 1px dashed var(--accent); background: var(--accent-soft); border-radius: 10px;
@@ -598,15 +608,33 @@
       return `<button type="button" class="tile ${colorCls} ${activeCls}" onclick="setStatus('${t.k}')"><div class="num">${num}</div><div class="label">${t.label}</div></button>`;
     }).join("");
   }
+  // 미착수 = 번역 제안 상태 'none' + 비고도 아직 체크 안 함(2026-12-15, 유저 요청 "카톡 안읽음
+  // 뱃지처럼"). 비고 텍스트 유무가 아니라 체크 여부로 거름 — 코멘트 없이 "다 봤음"으로 체크만
+  // 해둔 행까지 미착수로 잘못 세는 걸 방지.
+  function isUntouched(r) { return r.status === "none" && !r.noteChecked; }
+  function badgeHtml(n) {
+    return n > 0 ? `<span class="badge-unread">${n > 99 ? "99+" : n}</span>` : "";
+  }
+  function chipHtmlWithBadge(name, count, unread, extraCls, onclickFn) {
+    return `<span class="chip-slot"><button type="button" class="chip ${extraCls}" onclick="${onclickFn}">${escapeHtml(name)} <span class="count">${count}</span></button>${badgeHtml(unread)}</span>`;
+  }
   function renderChips() {
     const c = {};
-    rows.forEach(r => { const key = isQuestScreen(r.screen) ? QUEST_GROUP_LABEL : r.screen; c[key] = (c[key] || 0) + 1; });
+    const unreadByKey = {};
+    let unreadTotal = 0;
+    rows.forEach(r => {
+      const key = isQuestScreen(r.screen) ? QUEST_GROUP_LABEL : r.screen;
+      c[key] = (c[key] || 0) + 1;
+      if (isUntouched(r)) { unreadByKey[key] = (unreadByKey[key] || 0) + 1; unreadTotal++; }
+    });
     const names = screenList();
     document.getElementById("screenChips").innerHTML = names.map(n => {
       const count = n === "전체" ? rows.length : (c[n] || 0);
+      const unread = n === "전체" ? unreadTotal : (unreadByKey[n] || 0);
       const active = n === activeScreen ? "active" : "";
       const questCls = n === QUEST_GROUP_LABEL ? "chip-quest" : "";
-      return `<button type="button" class="chip ${active} ${questCls}" onclick="setScreen('${n.replace(/'/g, "\\'")}')">${escapeHtml(n)} <span class="count">${count}</span></button>`;
+      const cls = [active, questCls].filter(Boolean).join(" ");
+      return chipHtmlWithBadge(n, count, unread, cls, `setScreen('${n.replace(/'/g, "\\'")}')`);
     }).join("");
     renderQuestSubRow();
   }
@@ -615,11 +643,17 @@
     if (activeScreen !== QUEST_GROUP_LABEL) { wrap.hidden = true; return; }
     wrap.hidden = false;
     const list = questSubList();
+    const unreadByName = {};
+    let unreadTotal = 0;
+    rows.forEach(r => {
+      if (!isQuestScreen(r.screen)) return;
+      if (isUntouched(r)) { unreadByName[r.screen] = (unreadByName[r.screen] || 0) + 1; unreadTotal++; }
+    });
     const total = list.reduce((s, x) => s + x.count, 0);
-    const chips = [{ name: "전체", count: total }, ...list];
+    const chips = [{ name: "전체", count: total, unread: unreadTotal }, ...list.map(s => ({ name: s.name, count: s.count, unread: unreadByName[s.name] || 0 }))];
     document.getElementById("questSubChips").innerHTML = chips.map(s => {
       const active = s.name === activeQuestSub ? "active" : "";
-      return `<button type="button" class="chip ${active}" onclick="setQuestSub('${s.name.replace(/'/g, "\\'")}')">${escapeHtml(s.name)} <span class="count">${s.count}</span></button>`;
+      return chipHtmlWithBadge(s.name, s.count, s.unread, active, `setQuestSub('${s.name.replace(/'/g, "\\'")}')`);
     }).join("");
   }
   function renderNoteChips() {
