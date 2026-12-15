@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>질문 콘텐츠 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Work+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f4f8; --surface: #ffffff; --surface-raised: #ffffff;
+    --border: #e1e3eb; --border-soft: #ebedf3;
+    --ink: #1c1f2a; --ink-muted: #5b6072; --ink-faint: #90949f;
+    --accent: #5b4fe0; --accent-ink: #4238b8; --accent-soft: #ece9fc;
+    --good: #16845e; --good-soft: #dcf3e9;
+    --warn: #a5690c; --warn-soft: #fbead1;
+    --info: #2057a6; --info-soft: #e1edfb;
+    --neutral: #5b6072; --neutral-soft: #ebedf3;
+    --danger: #b3261e; --danger-soft: #fbe6e4;
+    --shadow: 0 1px 2px rgba(20,22,34,0.06), 0 8px 24px rgba(20,22,34,0.05);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171f; --surface: #1c1f29; --surface-raised: #232734; --border: #30343f;
+      --border-soft: #292d38; --ink: #eceef4; --ink-muted: #a3a8b8; --ink-faint: #70758a;
+      --accent: #8d84f5; --accent-ink: #cfc9ff; --accent-soft: #2a2654; --good: #4fcf9d;
+      --good-soft: #163428; --warn: #e3ab52; --warn-soft: #3a2c13; --info: #6fa8e8;
+      --info-soft: #152a40; --neutral: #a3a8b8; --neutral-soft: #262a35;
+      --danger: #f08b85; --danger-soft: #3a1f1d;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171f; --surface: #1c1f29; --surface-raised: #232734; --border: #30343f;
+    --border-soft: #292d38; --ink: #eceef4; --ink-muted: #a3a8b8; --ink-faint: #70758a;
+    --accent: #8d84f5; --accent-ink: #cfc9ff; --accent-soft: #2a2654; --good: #4fcf9d;
+    --good-soft: #163428; --warn: #e3ab52; --warn-soft: #3a2c13; --info: #6fa8e8;
+    --info-soft: #152a40; --neutral: #a3a8b8; --neutral-soft: #262a35;
+    --danger: #f08b85; --danger-soft: #3a1f1d;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Work Sans", -apple-system, "Noto Sans KR", sans-serif;
+    padding: 24px 16px 64px;
+    display: flex; flex-direction: column; gap: 20px; min-height: 100%;
+  }
+  h1, h2, h3 { font-family: "Sora", "Work Sans", sans-serif; text-wrap: balance; margin: 0; }
+  .wrap { width: 100%; max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  [hidden] { display: none !important; }
+
+  /* 로그인 게이트 — translations 콘솔과 동일 패턴 */
+  .login-screen { max-width: 380px; margin: 10vh auto; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+  .login-card h1 { font-size: 19px; }
+  .login-card p { margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.5; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+  .field input {
+    border: 1px solid var(--border); background: var(--surface-raised); color: var(--ink);
+    border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit;
+  }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .login-msg { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
+  .login-msg.error { background: var(--danger-soft); color: var(--danger); }
+  .login-msg.info { background: var(--info-soft); color: var(--info); }
+  .access-denied { text-align: center; }
+  .access-denied .big { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .login-divider { text-align: center; font-size: 11.5px; color: var(--ink-faint); position: relative; margin: 2px 0; }
+
+  header.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  header.page-head h1 { font-size: 22px; }
+  header.page-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13px; }
+  a.btn-link {
+    font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    padding: 8px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  a.btn-link:hover { border-color: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; border: none; color: var(--accent); padding: 6px 8px; font: inherit; font-weight: 600; cursor: pointer; }
+
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  nav.tabs button {
+    appearance: none; border: 1px solid transparent; background: transparent; color: var(--ink-muted);
+    font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 14px; border-radius: 8px 8px 0 0;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  nav.tabs button.active { color: var(--accent-ink); background: var(--surface); border-color: var(--border); border-bottom-color: var(--surface); margin-bottom: -1px; }
+  nav.tabs button .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+
+  .panel { display: none; flex-direction: column; gap: 16px; }
+  .panel.active { display: flex; }
+
+  .safety-note {
+    display: flex; gap: 10px; align-items: flex-start; background: var(--warn-soft); color: var(--warn);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55;
+  }
+  .safety-note b { color: inherit; }
+  .safety-note .ic { font-size: 16px; line-height: 1; margin-top: 1px; }
+  .safety-note.info-tone { background: var(--info-soft); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .card .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border-soft); gap: 10px; flex-wrap: wrap; }
+  .card .card-head h2 { font-size: 15px; }
+  .card .card-head .count { font-size: 12px; color: var(--ink-faint); font-weight: 500; }
+  .card .card-body-pad { padding: 14px 16px; }
+
+  input[type="search"], input[type="text"] {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; letter-spacing: 0.2px; }
+  .badge.live { background: var(--good-soft); color: var(--good); }
+  .badge.draft { background: var(--neutral-soft); color: var(--neutral); }
+  .badge.hidden { background: var(--danger-soft); color: var(--danger); }
+
+  ul.item-list { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow-y: auto; }
+  ul.item-list li {
+    display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start;
+    padding: 12px 16px; border-bottom: 1px solid var(--border-soft); font-size: 13px;
+  }
+  ul.item-list li:last-child { border-bottom: none; }
+  ul.item-list .ord { color: var(--ink-faint); font-variant-numeric: tabular-nums; font-size: 12px; padding-top: 2px; }
+  ul.item-list .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  ul.item-list .txt .ko { color: var(--ink); line-height: 1.45; }
+  ul.item-list .txt .ko-edit { display: flex; gap: 6px; align-items: flex-start; }
+  ul.item-list .txt .ko-edit textarea { flex: 1; }
+  ul.item-list .txt .en.locked { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; opacity: 0.7; color: var(--ink-muted); font-size: 12px; line-height: 1.4; }
+  .en-lock-tag {
+    font-size: 10.5px; font-weight: 700; color: var(--info); background: var(--info-soft);
+    padding: 2px 7px; border-radius: 999px; text-decoration: none; white-space: nowrap;
+  }
+  a.en-lock-tag:hover { text-decoration: underline; }
+  ul.item-list .row-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+  button.icon-btn {
+    appearance: none; border: 1px solid var(--border); background: var(--surface-raised); color: var(--ink-muted);
+    font-size: 11.5px; font-weight: 600; padding: 6px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap;
+  }
+  button.icon-btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+  button.icon-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+  button.icon-btn[disabled]:hover { border-color: var(--border); color: var(--ink-muted); }
+
+  .reorder-slot { width: 34px; display: flex; align-items: center; justify-content: center; color: var(--ink-faint); font-size: 14px; cursor: not-allowed; }
+
+  .append-card { border: 1.5px dashed var(--accent); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); }
+  .append-card .head { display: flex; align-items: center; gap: 8px; }
+  .append-card .head .tag { font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--surface); border: 1px solid var(--accent); padding: 3px 8px; border-radius: 999px; }
+  .append-card .head h3 { font-size: 14px; color: var(--accent-ink); }
+  .field-row { display: flex; flex-direction: column; gap: 4px; }
+  .field-row label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+  .field-row textarea, .field-row input {
+    font: inherit; font-size: 13px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--ink); resize: vertical; width: 100%;
+  }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 620px) { .two-col { grid-template-columns: 1fr; } }
+
+  .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; flex-wrap: wrap; }
+  .btn { appearance: none; border: none; font: inherit; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; cursor: pointer; }
+  .btn.ghost { background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.publish { background: var(--good); color: #fff; }
+  .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+  .drafts-box { display: flex; flex-direction: column; gap: 8px; }
+  .draft-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border-soft); border-radius: 9px; padding: 9px 12px; font-size: 12.5px; flex-wrap: wrap;
+  }
+  .draft-row .txt { color: var(--ink); }
+  .draft-row .meta { color: var(--ink-faint); font-size: 11px; display: flex; align-items: center; gap: 8px; }
+
+  .family-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .family-chip {
+    display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 12px 6px 6px; font-size: 12.5px; cursor: pointer;
+  }
+  .family-chip .avatar { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+  .family-chip.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+
+  .queue-preview { display: flex; flex-direction: column; gap: 6px; }
+  .queue-preview .q-row { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-muted); }
+  .queue-preview .q-row .n { font-variant-numeric: tabular-nums; color: var(--ink-faint); width: 16px; flex-shrink: 0; }
+
+  .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 24px 10px; }
+  .soon-card { background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; padding: 24px; text-align: center; color: var(--ink-muted); font-size: 13px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- 로그인 게이트 -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card" id="loginCardStep1">
+    <h1>질문 콘텐츠 관리</h1>
+    <p>관리자 이메일과 비밀번호로 로그인하세요. (번역 리뷰 콘솔과 같은 계정)</p>
+    <div class="field">
+      <label for="loginEmail">이메일</label>
+      <input type="email" id="loginEmail" placeholder="admin@example.com" autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="loginPassword">비밀번호</label>
+      <input type="password" id="loginPassword" autocomplete="current-password">
+    </div>
+    <div class="login-msg" id="loginMsg1" hidden></div>
+    <button class="btn primary" id="loginBtn" onclick="login()">로그인</button>
+    <div class="login-divider">또는</div>
+    <button class="btn ghost" id="googleLoginBtn" onclick="signInWithGoogle()">Google로 로그인</button>
+  </div>
+</div>
+
+<!-- 권한 없음 -->
+<div class="login-screen" id="deniedScreen" hidden>
+  <div class="login-card access-denied">
+    <div class="big">이 계정은 관리자 권한이 없어요.</div>
+    <p>질문 콘텐츠 관리는 지정된 관리자 계정으로만 접근할 수 있어요.</p>
+    <button class="btn ghost" onclick="signOut()">로그아웃</button>
+  </div>
+</div>
+
+<!-- 메인 -->
+<div class="wrap" id="mainApp" hidden>
+  <header class="page-head">
+    <div>
+      <h1>질문 콘텐츠 관리</h1>
+      <p>오늘의 질문 · 가족별 특별 질문 — 초안에서 다듬고, 게시해야만 실제 가족들에게 노출됩니다.</p>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <a class="btn-link" href="https://www.readidea.co.kr/bbapp/korea/admin/translations/" target="_blank" rel="noopener">🌐 번역 리뷰 콘솔</a>
+      <button class="ghost" onclick="signOut()">로그아웃</button>
+    </div>
+  </header>
+
+  <div class="login-msg error" id="globalError" hidden></div>
+
+  <nav class="tabs">
+    <button class="active" onclick="showTab(event,'tab-saga')"><span class="dot"></span>오늘의 질문</button>
+    <button onclick="showTab(event,'tab-mc')">스페셜라운드 · 객관식</button>
+    <button onclick="showTab(event,'tab-draw')">스페셜라운드 · 그림주제</button>
+    <button onclick="showTab(event,'tab-family')"><span class="dot" style="background:var(--accent)"></span>가족별 특별 질문</button>
+  </nav>
+
+  <!-- ── 오늘의 질문 ── -->
+  <section class="panel active" id="tab-saga">
+    <div class="safety-note"><span class="ic">🔒</span><div><b>순서는 고정됩니다.</b> 이미 게시된 질문은 한국어만 고칠 수 있어요 — 끼워넣기·순서변경·삭제는 막혀있어요. 이미 지나간 자리를 바꾸면 가족들의 연속일 보상 기록이 꼬일 수 있기 때문이에요. 새 질문은 항상 맨 뒤에만 추가됩니다. <b>영어 교정은 여기서 안 하고 번역 리뷰 콘솔에서만</b> — 두 군데서 따로 고치면 서로 어긋나기 쉬워서예요.</div></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>게시됨 — 실제 서비스 중</h2>
+        <span class="count" id="sagaCount">불러오는 중…</span>
+      </div>
+      <ul class="item-list" id="sagaList"><li class="empty-state" style="display:block;">불러오는 중…</li></ul>
+    </div>
+
+    <div class="append-card">
+      <div class="head"><span class="tag" id="sagaNextTag">+ 맨 뒤에 추가</span><h3>새 질문</h3></div>
+      <div class="two-col">
+        <div class="field-row"><label>한국어</label><textarea rows="2" id="sagaNewKo" placeholder="예: 요즘 가장 자주 웃게 되는 순간은 언제인가요?"></textarea></div>
+        <div class="field-row"><label>English</label><textarea rows="2" id="sagaNewEn" placeholder="e.g. What's been making you laugh the most lately?"></textarea></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" id="sagaDraftBtn" onclick="sagaSaveDraft()">초안으로 저장</button>
+        <button class="btn publish" id="sagaPublishBtn" onclick="sagaPublishNew()">바로 게시</button>
+      </div>
+      <div class="drafts-box" id="sagaDraftsBox"></div>
+    </div>
+  </section>
+
+  <!-- ── 스페셜라운드 (아직 미구현 — C# 코드가 하드코딩 배열을 읽는 구조라 DB화가 더 큰 작업) ── -->
+  <section class="panel" id="tab-mc">
+    <div class="soon-card">🚧 스페셜라운드 · 객관식은 아직 여기서 관리할 수 없어요.<br>지금은 앱 코드(C#)에 질문이 직접 들어있어서, DB로 옮기는 별도 작업이 끝난 뒤에 추가될 예정이에요.</div>
+  </section>
+  <section class="panel" id="tab-draw">
+    <div class="soon-card">🚧 스페셜라운드 · 그림주제도 같은 이유로 아직 준비 중이에요.</div>
+  </section>
+
+  <!-- ── 가족별 특별 질문 ── -->
+  <section class="panel" id="tab-family">
+    <div class="safety-note info-tone"><span class="ic">✅</span><div><b>이쪽은 원래부터 안전한 구조예요.</b> 만든 순서대로 그 가족의 큐 맨 뒤에만 쌓여요 — 끼워넣기 자체가 불가능한 설계라 별도 제약이 필요 없어요.</div></div>
+
+    <div class="card">
+      <div class="card-head"><h2>가족(공간) 선택</h2></div>
+      <div class="card-body-pad" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="search" id="familySearchInput" placeholder="가족 이름으로 검색 (2글자 이상)" oninput="familySearchDebounced()" style="width:100%;">
+        <div class="family-pick" id="familyPickRow"></div>
+      </div>
+    </div>
+
+    <div class="card" id="familyQueueCard" hidden>
+      <div class="card-head"><h2 id="familyQueueTitle">특별 질문 큐</h2><span class="count" id="familyQueueCount"></span></div>
+      <div class="card-body-pad">
+        <div class="queue-preview" id="familyQueueList"></div>
+      </div>
+    </div>
+
+    <div class="append-card" id="familyAppendCard" hidden>
+      <div class="head"><span class="tag" id="familyAppendTag">+ 이 가족 큐 맨 뒤에 추가</span><h3>특별 질문 보내기</h3></div>
+      <div class="two-col">
+        <div class="field-row"><label>한국어</label><textarea rows="2" id="familyNewKo" placeholder="예: 이번 생일에 가장 받고 싶은 선물은?"></textarea></div>
+        <div class="field-row"><label>English</label><textarea rows="2" id="familyNewEn" placeholder="e.g. What gift would you want most for this birthday?"></textarea></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="familySendBtn" onclick="familySend()">이 가족 큐에 추가</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // ── Supabase 연결 설정 (anon/publishable key — RLS로 보호되는 공개 키, 클라이언트 노출 안전) ──
+  const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_CWiW055lJpXG_Z_-oHPLTg_2c4F_SdE";
+  const ADMIN_UUID = "69c51722-896d-42eb-98ac-a26d60bac298";
+  const SESSION_KEY = "bb_questions_console_session";
+  const TRANSLATIONS_CONSOLE_URL = "https://www.readidea.co.kr/bbapp/korea/admin/translations/";
+
+  let session = null;
+  let sagaRows = [];     // saga_questions scope=global (전부, status 무관)
+  let sagaDrafts = [];   // saga_questions_draft scope=global status=draft
+  let sagaEditingId = null;
+  let familyResults = [];
+  let selectedFamily = null; // { id, name }
+  let familyQueueRows = [];
+
+  function showTab(e, id) {
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    e.currentTarget.classList.add("active");
+  }
+  function escapeHtml(s) {
+    return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+  }
+  function showGlobalError(msg) {
+    const el = document.getElementById("globalError");
+    if (!msg) { el.hidden = true; return; }
+    el.textContent = msg; el.hidden = false;
+  }
+
+  // ── Auth (translations 콘솔과 동일 패턴: 이메일/비밀번호 + Google OAuth PKCE + 세션 자동갱신) ──
+  function getSession() {
+    try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function setSession(s) {
+    session = s;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function clearSession() {
+    session = null;
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  function showMsg(id, text, kind) {
+    const el = document.getElementById(id);
+    el.textContent = text; el.className = "login-msg " + kind; el.hidden = false;
+  }
+
+  async function login() {
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+    if (!email || !password) { showMsg("loginMsg1", "이메일과 비밀번호를 입력해주세요.", "error"); return; }
+    const btn = document.getElementById("loginBtn");
+    btn.disabled = true;
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        showMsg("loginMsg1", "로그인 실패: " + (data.msg || data.error_description || "이메일 또는 비밀번호를 확인해주세요."), "error");
+        btn.disabled = false;
+        return;
+      }
+      setSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user, expires_at: Date.now() + (data.expires_in || 3600) * 1000 });
+      await afterLogin();
+    } catch (e) {
+      showMsg("loginMsg1", "네트워크 오류: " + e.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  function signOut() {
+    clearSession();
+    document.getElementById("mainApp").hidden = true;
+    document.getElementById("deniedScreen").hidden = true;
+    document.getElementById("loginScreen").hidden = false;
+  }
+
+  const OAUTH_VERIFIER_KEY = "bb_questions_console_oauth_verifier";
+  function base64UrlEncode(bytes) {
+    let str = btoa(String.fromCharCode(...bytes));
+    return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function randomVerifier() {
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    return base64UrlEncode(arr);
+  }
+  async function sha256Base64Url(input) {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+    return base64UrlEncode(new Uint8Array(hash));
+  }
+  async function signInWithGoogle() {
+    const verifier = randomVerifier();
+    localStorage.setItem(OAUTH_VERIFIER_KEY, verifier);
+    const challenge = await sha256Base64Url(verifier);
+    const redirectTo = window.location.origin + window.location.pathname;
+    window.location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google"
+      + "&redirect_to=" + encodeURIComponent(redirectTo)
+      + "&code_challenge=" + encodeURIComponent(challenge)
+      + "&code_challenge_method=s256";
+  }
+  async function handleOAuthCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const error = params.get("error_description") || params.get("error");
+    if (!code && !error) return false;
+    history.replaceState({}, document.title, window.location.pathname);
+    if (error) { showMsg("loginMsg1", "구글 로그인 실패: " + error, "error"); return true; }
+    const verifier = localStorage.getItem(OAUTH_VERIFIER_KEY);
+    localStorage.removeItem(OAUTH_VERIFIER_KEY);
+    if (!verifier) { showMsg("loginMsg1", "로그인 세션이 만료됐어요. 다시 시도해주세요.", "error"); return true; }
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=pkce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        showMsg("loginMsg1", "구글 로그인 실패: " + (data.msg || data.error_description || res.status), "error");
+        return true;
+      }
+      setSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user, expires_at: Date.now() + (data.expires_in || 3600) * 1000 });
+      await afterLogin();
+    } catch (e) {
+      showMsg("loginMsg1", "네트워크 오류: " + e.message, "error");
+    }
+    return true;
+  }
+  async function refreshSession() {
+    if (!session || !session.refresh_token) return false;
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) return false;
+      setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || session.refresh_token,
+        user: data.user || session.user,
+        expires_at: Date.now() + (data.expires_in || 3600) * 1000,
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  async function ensureFreshSession() {
+    if (!session) return false;
+    if (session.expires_at && Date.now() < session.expires_at - 60000) return true;
+    const ok = await refreshSession();
+    if (!ok) { signOut(); return false; }
+    return true;
+  }
+  async function afterLogin() {
+    if (!session || !session.user || session.user.id !== ADMIN_UUID) {
+      document.getElementById("loginScreen").hidden = true;
+      document.getElementById("deniedScreen").hidden = false;
+      return;
+    }
+    document.getElementById("loginScreen").hidden = true;
+    document.getElementById("mainApp").hidden = false;
+    await loadSagaTab();
+  }
+
+  // ── REST/RPC 공통 헬퍼 ──
+  function restHeaders(extra) {
+    return Object.assign({ apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, extra || {});
+  }
+  async function apiFetch(path, opts) {
+    await ensureFreshSession();
+    const run = () => fetch(SUPABASE_URL + path, Object.assign({}, opts, { headers: restHeaders((opts && opts.headers) || {}) }));
+    let res = await run();
+    if (res.status === 401 && await refreshSession()) res = await run();
+    return res;
+  }
+  async function rpc(name, params) {
+    const res = await apiFetch("/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify(params) });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || err.hint || ("HTTP " + res.status));
+    }
+    return res.status === 204 ? null : res.json().catch(() => null);
+  }
+
+  // ── 오늘의 질문 ──
+  async function loadSagaTab() {
+    showGlobalError(null);
+    try {
+      const [qRes, dRes] = await Promise.all([
+        apiFetch("/rest/v1/saga_questions?scope=eq.global&select=id,text_kr,text_en,status,order_key&order=order_key.asc"),
+        apiFetch("/rest/v1/saga_questions_draft?scope=eq.global&status=eq.draft&select=id,text_kr,text_en,created_at&order=created_at.asc"),
+      ]);
+      if (!qRes.ok) throw new Error("질문 목록을 못 불러왔어요 (HTTP " + qRes.status + ")");
+      if (!dRes.ok) throw new Error("초안 목록을 못 불러왔어요 (HTTP " + dRes.status + ")");
+      sagaRows = await qRes.json();
+      sagaDrafts = await dRes.json();
+      renderSaga();
+    } catch (e) {
+      showGlobalError(e.message);
+    }
+  }
+  function renderSaga() {
+    document.getElementById("sagaCount").textContent = sagaRows.length + "개";
+    document.getElementById("sagaNextTag").textContent = "+ 맨 뒤에 추가 (" + (sagaRows.length + 1) + "번째)";
+    document.getElementById("sagaPublishBtn").textContent = "바로 게시 (" + (sagaRows.length + 1) + "번째로 추가)";
+
+    const list = document.getElementById("sagaList");
+    if (sagaRows.length === 0) {
+      list.innerHTML = `<li class="empty-state" style="display:block;">아직 등록된 질문이 없어요.</li>`;
+    } else {
+      list.innerHTML = sagaRows.map((r, i) => {
+        const isHidden = r.status === "archived";
+        const badge = isHidden ? `<span class="badge hidden">숨김</span>` : `<span class="badge live">게시됨</span>`;
+        const isEditing = sagaEditingId === r.id;
+        const koBlock = isEditing
+          ? `<div class="ko-edit"><textarea rows="2" id="sagaEditBox-${r.id}">${escapeHtml(r.text_kr)}</textarea></div>
+             <div class="btn-row" style="justify-content:flex-start; margin-top:0;">
+               <button class="icon-btn" onclick="sagaSaveKorean('${r.id}')">저장</button>
+               <button class="icon-btn" onclick="sagaCancelEdit()">취소</button>
+             </div>`
+          : `<span class="ko">${escapeHtml(r.text_kr)}</span>`;
+        const toggleBtn = isHidden
+          ? `<button class="icon-btn" onclick="sagaSetStatus('${r.id}','approved')">다시 노출</button>`
+          : `<button class="icon-btn" onclick="sagaSetStatus('${r.id}','archived')">숨김</button>`;
+        return `<li>
+          <div class="reorder-slot" title="순서 변경 불가">${i + 1}</div>
+          <div class="txt">
+            ${badge}
+            ${koBlock}
+            <span class="en locked">${escapeHtml(r.text_en)} <a class="en-lock-tag" href="${TRANSLATIONS_CONSOLE_URL}" target="_blank" rel="noopener">🔒 번역 콘솔에서 수정</a></span>
+          </div>
+          <div class="row-actions">
+            ${isEditing ? "" : `<button class="icon-btn" onclick="sagaStartEdit('${r.id}')">한국어만 수정</button>`}
+            ${isEditing ? "" : toggleBtn}
+            <button class="icon-btn" disabled title="삭제 대신 숨김만 가능">삭제 불가</button>
+          </div>
+        </li>`;
+      }).join("");
+    }
+
+    const draftsBox = document.getElementById("sagaDraftsBox");
+    draftsBox.innerHTML = sagaDrafts.map(d => `
+      <div class="draft-row">
+        <div><span class="badge draft">초안</span> <span class="txt">${escapeHtml(d.text_kr)}</span></div>
+        <div class="meta">${(d.created_at || "").slice(0, 10)} 저장됨 · <button class="icon-btn" onclick="sagaPublishDraft('${d.id}')">게시</button></div>
+      </div>`).join("");
+  }
+  function sagaStartEdit(id) { sagaEditingId = id; renderSaga(); }
+  function sagaCancelEdit() { sagaEditingId = null; renderSaga(); }
+  async function sagaSaveKorean(id) {
+    const el = document.getElementById("sagaEditBox-" + id);
+    const val = el.value.trim();
+    if (!val) { alert("한국어 텍스트를 입력해주세요."); return; }
+    try {
+      await rpc("update_saga_question_korean", { p_id: id, p_text_kr: val });
+      sagaEditingId = null;
+      await loadSagaTab();
+    } catch (e) { alert("저장 실패: " + e.message); }
+  }
+  async function sagaSetStatus(id, status) {
+    try {
+      await rpc("set_saga_question_status", { p_id: id, p_status: status });
+      await loadSagaTab();
+    } catch (e) { alert("처리 실패: " + e.message); }
+  }
+  async function sagaInsertDraft() {
+    const ko = document.getElementById("sagaNewKo").value.trim();
+    const en = document.getElementById("sagaNewEn").value.trim();
+    if (!ko || !en) { alert("한국어/English 둘 다 입력해주세요."); return null; }
+    const res = await apiFetch("/rest/v1/saga_questions_draft", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ text_kr: ko, text_en: en, scope: "global", created_by: session.user.id }),
+    });
+    if (!res.ok) { const err = await res.text(); throw new Error(err); }
+    const rows = await res.json();
+    return rows[0];
+  }
+  async function sagaSaveDraft() {
+    try {
+      const row = await sagaInsertDraft();
+      if (!row) return;
+      document.getElementById("sagaNewKo").value = "";
+      document.getElementById("sagaNewEn").value = "";
+      await loadSagaTab();
+    } catch (e) { alert("초안 저장 실패: " + e.message); }
+  }
+  async function sagaPublishNew() {
+    try {
+      const row = await sagaInsertDraft();
+      if (!row) return;
+      await rpc("publish_saga_question_draft", { p_draft_id: row.id });
+      document.getElementById("sagaNewKo").value = "";
+      document.getElementById("sagaNewEn").value = "";
+      await loadSagaTab();
+    } catch (e) { alert("게시 실패: " + e.message); }
+  }
+  async function sagaPublishDraft(id) {
+    try {
+      await rpc("publish_saga_question_draft", { p_draft_id: id });
+      await loadSagaTab();
+    } catch (e) { alert("게시 실패: " + e.message); }
+  }
+
+  // ── 가족별 특별 질문 ──
+  let familySearchTimer = null;
+  function familySearchDebounced() {
+    clearTimeout(familySearchTimer);
+    familySearchTimer = setTimeout(familySearch, 300);
+  }
+  async function familySearch() {
+    const q = document.getElementById("familySearchInput").value.trim();
+    if (q.length < 2) { familyResults = []; renderFamilyPick(); return; }
+    try {
+      const res = await apiFetch("/rest/v1/spaces?select=id,name&name=ilike.*" + encodeURIComponent(q) + "*&order=name.asc&limit=20");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      familyResults = await res.json();
+      renderFamilyPick();
+    } catch (e) { showGlobalError("가족 검색 실패: " + e.message); }
+  }
+  function renderFamilyPick() {
+    const row = document.getElementById("familyPickRow");
+    if (familyResults.length === 0) { row.innerHTML = ""; return; }
+    row.innerHTML = familyResults.map(f => {
+      const sel = selectedFamily && selectedFamily.id === f.id ? "selected" : "";
+      const initial = (f.name || "?").slice(0, 1);
+      return `<span class="family-chip ${sel}" onclick="selectFamily('${f.id}','${escapeHtml(f.name).replace(/'/g, "\\'")}')"><span class="avatar">${escapeHtml(initial)}</span>${escapeHtml(f.name)}</span>`;
+    }).join("");
+  }
+  async function selectFamily(id, name) {
+    selectedFamily = { id, name };
+    renderFamilyPick();
+    document.getElementById("familyQueueCard").hidden = false;
+    document.getElementById("familyAppendCard").hidden = false;
+    document.getElementById("familyQueueTitle").textContent = name + " — 특별 질문 큐";
+    document.getElementById("familyAppendTag").textContent = "+ " + name + " 큐 맨 뒤에 추가";
+    document.getElementById("familySendBtn").textContent = name + " 큐에 추가";
+    await loadFamilyQueue();
+  }
+  async function loadFamilyQueue() {
+    if (!selectedFamily) return;
+    try {
+      const res = await apiFetch("/rest/v1/saga_questions?scope=eq.family&space_id=eq." + selectedFamily.id + "&select=id,text_kr,created_at&order=created_at.asc");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      familyQueueRows = await res.json();
+      renderFamilyQueue();
+    } catch (e) { showGlobalError("큐를 못 불러왔어요: " + e.message); }
+  }
+  function renderFamilyQueue() {
+    document.getElementById("familyQueueCount").textContent = "대기 " + familyQueueRows.length + "개";
+    const list = document.getElementById("familyQueueList");
+    if (familyQueueRows.length === 0) {
+      list.innerHTML = `<div class="empty-state" style="padding:4px 0;">아직 보낸 특별 질문이 없어요.</div>`;
+      return;
+    }
+    list.innerHTML = familyQueueRows.map((r, i) => `<div class="q-row"><span class="n">${i + 1}</span><span>${escapeHtml(r.text_kr)}</span></div>`).join("");
+  }
+  async function familySend() {
+    if (!selectedFamily) return;
+    const ko = document.getElementById("familyNewKo").value.trim();
+    const en = document.getElementById("familyNewEn").value.trim();
+    if (!ko || !en) { alert("한국어/English 둘 다 입력해주세요."); return; }
+    try {
+      const res = await apiFetch("/rest/v1/saga_questions_draft", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ text_kr: ko, text_en: en, scope: "family", space_id: selectedFamily.id, created_by: session.user.id }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const rows = await res.json();
+      await rpc("publish_saga_question_draft", { p_draft_id: rows[0].id });
+      document.getElementById("familyNewKo").value = "";
+      document.getElementById("familyNewEn").value = "";
+      await loadFamilyQueue();
+    } catch (e) { alert("전송 실패: " + e.message); }
+  }
+
+  // ── 시작 ──
+  (async function init() {
+    const handledOAuth = await handleOAuthCallback();
+    if (handledOAuth) return;
+    session = getSession();
+    if (session && session.access_token) await afterLogin();
+  })();
+</script>
+</body>
+</html>
