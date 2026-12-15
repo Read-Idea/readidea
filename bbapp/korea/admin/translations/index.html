@@ -179,7 +179,7 @@
   }
   tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border-soft); font-size: 13px; vertical-align: top; }
   tbody tr:last-child td { border-bottom: none; }
-  tbody tr:hover { background: var(--border-soft); }
+  tbody tr:hover:not(.group-header) { background: var(--border-soft); }
   .key-cell { white-space: nowrap; }
   .key-cell .screen-tag { display: block; font-size: 11px; color: var(--ink-faint); margin-top: 3px; }
   .ko-cell { color: var(--ink-muted); max-width: 190px; }
@@ -226,6 +226,14 @@
     font-size: 10px; font-weight: 700; letter-spacing: .02em;
     background: var(--danger-soft); color: var(--danger);
   }
+
+  /* 객관식 질문단위 그룹 헤더 — 2026-12-15(유저 요청) */
+  tr.group-header td {
+    background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: 12px;
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+  }
+  tr.group-header .sub { font-weight: 500; font-size: 11px; color: var(--ink-faint); margin-left: 8px; }
+  tbody.mc-grouped tr.group-item td:first-child { padding-left: 28px; }
 
   footer.hint { font-size: 12px; color: var(--ink-faint); text-align: center; padding-top: 4px; }
 
@@ -343,6 +351,31 @@
   const QUEST_GROUP_LABEL = "퀘스트";
   function isQuestScreen(screen) { return (screen || "").indexOf(QUEST_GROUP_LABEL) === 0; }
   let editingKey = null;
+
+  // ── 객관식(McQuestions) 질문단위 그룹핑 — 2026-12-15(유저 요청) "질문이랑 답(선택지)이 같이
+  // 한 묶음으로 보이면 좋겠다". Text/Choices[j]/MemberFormat이 같은 질문 번호끼리 테이블에서
+  // 멀리 떨어져 보이고, 번호도 문자열 정렬이라 0,1,10,11…로 꼬여서 읽기 불편했던 걸 해결.
+  // 행 자체(제안입력/체크/비고/등록일 등) 기능은 그대로, 그룹 헤더 행만 사이에 끼워넣는 방식. ──
+  const MC_SCREEN_LABEL = "스페셜라운드 - 객관식";
+  function mcMeta(key) {
+    const m = (key || "").match(/^specialarray\.SpecialRoundContent\.McQuestions\.(\d+)\.(.+)$/);
+    if (!m) return null;
+    return { idx: parseInt(m[1], 10), suffix: m[2] };
+  }
+  function mcSuffixRank(suffix) {
+    if (suffix === "Text") return 0;
+    const cm = suffix.match(/^Choices\[(\d+)\]$/);
+    if (cm) return 1000 + parseInt(cm[1], 10);
+    if (suffix === "MemberFormat") return 9999;
+    return 5000;
+  }
+  function mcSuffixLabel(suffix) {
+    if (suffix === "Text") return "Q · 질문 본문";
+    const cm = suffix.match(/^Choices\[(\d+)\]$/);
+    if (cm) return `A${parseInt(cm[1], 10) + 1} · 선택지${parseInt(cm[1], 10) + 1}`;
+    if (suffix === "MemberFormat") return "FMT · 선택지 형식";
+    return suffix;
+  }
   let lastVisitAt = null; // 직전 방문 시각(ISO) — 이번 방문에서 들어온 신규 행 NEW뱃지 기준
   const LAST_VISIT_KEY = "bb_translation_console_last_visit";
 
@@ -688,6 +721,76 @@
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
   }
 
+  // 행 하나를 <tr>로 렌더링 — 그룹핑 여부와 무관하게 100% 동일한 로직(제안입력/체크/비고/
+  // 등록일 등 기능은 그룹 안이든 밖이든 그대로). screenTagOverride/extraTrClass는 객관식
+  // 그룹핑 모드에서만 쓰임(키 대신 Q/A1/A2/FMT 라벨 표시 + 들여쓰기 스코프용 클래스).
+  function renderRowHtml(r, screenTagOverride, extraTrClass) {
+    const meta = STATUS_META[r.status] || STATUS_META.none;
+    const isEditing = editingKey === r.key;
+    let proposedCell;
+    if (isEditing) {
+      proposedCell = `<div class="en-proposed-wrap">
+          <textarea class="edit-box" id="editbox-${cssId(r.key)}">${escapeHtml(r.proposedEn)}</textarea>
+          <div class="edit-actions">
+            <button class="small primary" onclick="saveEdit('${jsKey(r.key)}')">저장</button>
+            <button class="small" onclick="cancelEdit()">취소</button>
+          </div></div>`;
+    } else if (r.proposedEn) {
+      const cancelBtn = (r.status === "pending" || r.status === "briefed")
+        ? `<button class="small" onclick="cancelProposal('${jsKey(r.key)}')">제안 취소</button>` : "";
+      proposedCell = `<div class="en-proposed-wrap">
+          <div class="en-proposed-text">${escapeHtml(r.proposedEn)}</div>
+          <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">다시 수정</button>${cancelBtn}</div></div>`;
+    } else {
+      proposedCell = `<div class="en-proposed-wrap">
+          <div class="en-empty">수정 없음</div>
+          <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">제안 입력</button></div></div>`;
+    }
+    // 적용완료 상태일 때만 "실제 값 vs 제안이 같은지" 뱃지 — 2026-12-15, 유저 요청. applied가
+    // 아닌 행엔 안 보임(제안만 있고 아직 반영 전이라 비교가 의미 없음).
+    const matchBadge = r.status === "applied"
+      ? (r.currentEn.trim() === r.proposedEn.trim()
+          ? `<span class="match-badge match-ok">일치 ✓</span>`
+          : `<span class="match-badge match-bad">불일치 ✗</span>`)
+      : "";
+    const screenTag = screenTagOverride || escapeHtml(r.screen);
+    return `<tr${extraTrClass ? ` class="${extraTrClass}"` : ""}>
+      <td class="key-cell"><code>${escapeHtml(r.key)}</code><span class="screen-tag">${screenTag}</span></td>
+      <td class="ko-cell">${escapeHtml(r.ko) || '<span class="en-empty">—</span>'}</td>
+      <td class="en-cell"><div class="en-current">${escapeHtml(r.currentEn) || '<span class="en-empty">(빈 값)</span>'}</div>${matchBadge}</td>
+      <td class="en-cell">${proposedCell}</td>
+      <td><span class="badge ${meta.cls}"><span class="dot"></span>${meta.label}</span></td>
+      <td class="check-cell">
+        <input type="checkbox" ${r.noteChecked ? "checked" : ""} onchange="toggleNote('${jsKey(r.key)}')">
+      </td>
+      <td class="note-cell">
+        <input type="text" class="note-text ${r.noteChecked ? "checked" : ""}" value="${escapeHtml(r.note)}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">
+      </td>
+      <td class="date-cell">${formatDate(r.createdAt)}${isNew(r) ? '<span class="new-badge">NEW</span>' : ""}</td>
+    </tr>`;
+  }
+
+  // 객관식(McQuestions) 전용 — 같은 질문 번호끼리 그룹 헤더 행으로 묶어서 렌더링.
+  function renderMcGroupedHtml(filtered) {
+    const withMeta = filtered.map(r => ({ r, m: mcMeta(r.key) })).filter(x => x.m);
+    const withoutMeta = filtered.filter(r => !mcMeta(r.key));
+    withMeta.sort((a, b) => (a.m.idx - b.m.idx) || (mcSuffixRank(a.m.suffix) - mcSuffixRank(b.m.suffix)));
+    const totalMcCount = new Set(rows.map(r => mcMeta(r.key)).filter(Boolean).map(m => m.idx)).size;
+    let html = "";
+    let lastIdx = null;
+    withMeta.forEach(({ r, m }) => {
+      if (m.idx !== lastIdx) {
+        html += `<tr class="group-header"><td colspan="8">질문 ${m.idx + 1} / ${totalMcCount}<span class="sub">McQuestions.${m.idx}</span></td></tr>`;
+        lastIdx = m.idx;
+      }
+      html += renderRowHtml(r, mcSuffixLabel(m.suffix), "group-item");
+    });
+    // 혹시 예상 못한 키 형식(패턴에 안 맞는 행)이 섞여 있으면 그룹 밖에 그대로 평범하게 보여줌
+    // — 조용히 누락시키지 않기 위함.
+    if (withoutMeta.length > 0) html += withoutMeta.map(r => renderRowHtml(r)).join("");
+    return html;
+  }
+
   function renderTable() {
     const q = document.getElementById("searchInput").value.trim().toLowerCase();
     const filtered = rows.filter(r => {
@@ -703,54 +806,19 @@
       if (!q) return true;
       return r.key.toLowerCase().includes(q) || r.ko.includes(q) || r.currentEn.toLowerCase().includes(q) || r.proposedEn.toLowerCase().includes(q);
     });
+    const tbody = document.getElementById("tableBody");
     if (filtered.length === 0) {
-      document.getElementById("tableBody").innerHTML = `<tr><td colspan="8" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
+      tbody.className = "";
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
       return;
     }
-    document.getElementById("tableBody").innerHTML = filtered.map(r => {
-      const meta = STATUS_META[r.status] || STATUS_META.none;
-      const isEditing = editingKey === r.key;
-      let proposedCell;
-      if (isEditing) {
-        proposedCell = `<div class="en-proposed-wrap">
-            <textarea class="edit-box" id="editbox-${cssId(r.key)}">${escapeHtml(r.proposedEn)}</textarea>
-            <div class="edit-actions">
-              <button class="small primary" onclick="saveEdit('${jsKey(r.key)}')">저장</button>
-              <button class="small" onclick="cancelEdit()">취소</button>
-            </div></div>`;
-      } else if (r.proposedEn) {
-        const cancelBtn = (r.status === "pending" || r.status === "briefed")
-          ? `<button class="small" onclick="cancelProposal('${jsKey(r.key)}')">제안 취소</button>` : "";
-        proposedCell = `<div class="en-proposed-wrap">
-            <div class="en-proposed-text">${escapeHtml(r.proposedEn)}</div>
-            <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">다시 수정</button>${cancelBtn}</div></div>`;
-      } else {
-        proposedCell = `<div class="en-proposed-wrap">
-            <div class="en-empty">수정 없음</div>
-            <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">제안 입력</button></div></div>`;
-      }
-      // 적용완료 상태일 때만 "실제 값 vs 제안이 같은지" 뱃지 — 2026-12-15, 유저 요청. applied가
-      // 아닌 행엔 안 보임(제안만 있고 아직 반영 전이라 비교가 의미 없음).
-      const matchBadge = r.status === "applied"
-        ? (r.currentEn.trim() === r.proposedEn.trim()
-            ? `<span class="match-badge match-ok">일치 ✓</span>`
-            : `<span class="match-badge match-bad">불일치 ✗</span>`)
-        : "";
-      return `<tr>
-        <td class="key-cell"><code>${escapeHtml(r.key)}</code><span class="screen-tag">${escapeHtml(r.screen)}</span></td>
-        <td class="ko-cell">${escapeHtml(r.ko) || '<span class="en-empty">—</span>'}</td>
-        <td class="en-cell"><div class="en-current">${escapeHtml(r.currentEn) || '<span class="en-empty">(빈 값)</span>'}</div>${matchBadge}</td>
-        <td class="en-cell">${proposedCell}</td>
-        <td><span class="badge ${meta.cls}"><span class="dot"></span>${meta.label}</span></td>
-        <td class="check-cell">
-          <input type="checkbox" ${r.noteChecked ? "checked" : ""} onchange="toggleNote('${jsKey(r.key)}')">
-        </td>
-        <td class="note-cell">
-          <input type="text" class="note-text ${r.noteChecked ? "checked" : ""}" value="${escapeHtml(r.note)}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">
-        </td>
-        <td class="date-cell">${formatDate(r.createdAt)}${isNew(r) ? '<span class="new-badge">NEW</span>' : ""}</td>
-      </tr>`;
-    }).join("");
+    if (activeScreen === MC_SCREEN_LABEL) {
+      tbody.className = "mc-grouped";
+      tbody.innerHTML = renderMcGroupedHtml(filtered);
+    } else {
+      tbody.className = "";
+      tbody.innerHTML = filtered.map(r => renderRowHtml(r)).join("");
+    }
   }
 
   function cssId(key) { return key.replace(/[^a-zA-Z0-9_-]/g, "_"); }
