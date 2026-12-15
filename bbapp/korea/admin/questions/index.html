@@ -140,6 +140,9 @@
   }
   a.en-lock-tag:hover { text-decoration: underline; }
   ul.item-list .row-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  ul.item-list .choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  ul.item-list .choices span { background: var(--border-soft); color: var(--ink-muted); font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+  .mc-choice-row input { font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); width: 100%; }
 
   button.icon-btn {
     appearance: none; border: 1px solid var(--border); background: var(--surface-raised); color: var(--ink-muted);
@@ -274,12 +277,71 @@
     </div>
   </section>
 
-  <!-- ── 스페셜라운드 (아직 미구현 — C# 코드가 하드코딩 배열을 읽는 구조라 DB화가 더 큰 작업) ── -->
+  <!-- ── 스페셜라운드 · 객관식 ── -->
   <section class="panel" id="tab-mc">
-    <div class="soon-card">🚧 스페셜라운드 · 객관식은 아직 여기서 관리할 수 없어요.<br>지금은 앱 코드(C#)에 질문이 직접 들어있어서, DB로 옮기는 별도 작업이 끝난 뒤에 추가될 예정이에요.</div>
+    <div class="safety-note"><span class="ic">⚠️</span><div><b>이쪽이 더 민감해요.</b> 60개를 처음부터 끝까지 반복해서 보여주는 방식이라, 중간에 끼워넣거나 순서를 바꾸면 그 뒤 거의 모든 회차가 영향을 받아요. 그래서 "맨 뒤 추가 + 한국어만 수정"만 더 엄격하게 지켜요. <b>영어 교정은 번역 리뷰 콘솔에서만</b>. (아직 앱 코드는 이 DB를 안 읽어요 — 콘솔/DB만 먼저 준비된 상태)</div></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>게시됨 — 실제 서비스 중</h2>
+        <span class="count" id="mcCount">불러오는 중…</span>
+      </div>
+      <ul class="item-list" id="mcList"><li class="empty-state" style="display:block;">불러오는 중…</li></ul>
+    </div>
+
+    <div class="append-card">
+      <div class="head"><span class="tag" id="mcNextTag">+ 맨 뒤에 추가</span><h3>새 객관식 문항</h3></div>
+      <div class="field-row"><label>질문(한국어)</label><textarea rows="2" id="mcNewKo" placeholder="예: 갑자기 하루 휴가가 생긴다면 가장 먼저 하고 싶은 것은?"></textarea></div>
+      <div class="field-row"><label>질문(English)</label><textarea rows="2" id="mcNewEn" placeholder="e.g. What would you do first with a sudden day off?"></textarea></div>
+      <label style="font-size:11.5px;color:var(--ink-muted);display:flex;align-items:center;gap:6px;">
+        <input type="checkbox" id="mcNewMemberToggle" style="width:auto;" onchange="mcToggleMemberMode()"> 선택지 대신 "가족 구성원 전원 중 선택"으로 설정
+      </label>
+      <div id="mcNewChoicesWrap">
+        <div class="field-row"><label>선택지(최소 2개, 최대 6개)</label></div>
+        <div id="mcNewChoicesList"></div>
+        <div class="btn-row" style="justify-content:flex-start;">
+          <button class="icon-btn" type="button" onclick="mcAddChoiceRow()">+ 선택지 추가</button>
+        </div>
+      </div>
+      <div class="field-row" id="mcNewMemberFormatWrap" hidden>
+        <label>선택지 표기 형식(선택사항, 비우면 닉네임 그대로 — 예: "{0}의 하루")</label>
+        <div class="two-col">
+          <input id="mcNewMemberFormatKo" placeholder="예: {0}의 하루">
+          <input id="mcNewMemberFormatEn" placeholder="e.g. {0}'s day">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" onclick="mcSaveDraft()">초안으로 저장</button>
+        <button class="btn publish" id="mcPublishBtn" onclick="mcPublishNew()">바로 게시</button>
+      </div>
+      <div class="drafts-box" id="mcDraftsBox"></div>
+    </div>
   </section>
+
+  <!-- ── 스페셜라운드 · 그림주제 ── -->
   <section class="panel" id="tab-draw">
-    <div class="soon-card">🚧 스페셜라운드 · 그림주제도 같은 이유로 아직 준비 중이에요.</div>
+    <div class="safety-note"><span class="ic">🔒</span><div><b>순서는 고정됩니다.</b> 이미 게시된 주제는 한국어만 고칠 수 있어요 — 끼워넣기·순서변경·삭제는 막혀있어요. 새 주제는 항상 맨 뒤에만 추가됩니다. <b>영어 교정은 번역 리뷰 콘솔에서만</b>. (아직 앱 코드는 이 DB를 안 읽어요 — 콘솔/DB만 먼저 준비된 상태)</div></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>게시됨 — 실제 서비스 중</h2>
+        <span class="count" id="drawCount">불러오는 중…</span>
+      </div>
+      <ul class="item-list" id="drawList"><li class="empty-state" style="display:block;">불러오는 중…</li></ul>
+    </div>
+
+    <div class="append-card">
+      <div class="head"><span class="tag" id="drawNextTag">+ 맨 뒤에 추가</span><h3>새 그림주제</h3></div>
+      <div class="two-col">
+        <div class="field-row"><label>한국어</label><textarea rows="2" id="drawNewKo" placeholder="예: 오늘 내 기분을 색깔로 그려주세요"></textarea></div>
+        <div class="field-row"><label>English</label><textarea rows="2" id="drawNewEn" placeholder="e.g. Draw today's mood as a color"></textarea></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" onclick="drawSaveDraft()">초안으로 저장</button>
+        <button class="btn publish" id="drawPublishBtn" onclick="drawPublishNew()">바로 게시</button>
+      </div>
+      <div class="drafts-box" id="drawDraftsBox"></div>
+    </div>
   </section>
 
   <!-- ── 가족별 특별 질문 ── -->
@@ -481,7 +543,7 @@
     }
     document.getElementById("loginScreen").hidden = true;
     document.getElementById("mainApp").hidden = false;
-    await loadSagaTab();
+    await Promise.all([loadSagaTab(), loadMcTab(), loadDrawTab()]);
   }
 
   // ── REST/RPC 공통 헬퍼 ──
@@ -624,6 +686,341 @@
     } catch (e) { alert("게시 실패: " + e.message); }
   }
 
+  // ── 스페셜라운드 · 그림주제 (오늘의 질문과 동일 패턴, 테이블/함수 이름만 다름) ──
+  let drawRows = [];
+  let drawDrafts = [];
+  let drawEditingId = null;
+
+  async function loadDrawTab() {
+    showGlobalError(null);
+    try {
+      const [qRes, dRes] = await Promise.all([
+        apiFetch("/rest/v1/special_round_draw_topics?select=id,text_kr,text_en,status,order_key&order=order_key.asc"),
+        apiFetch("/rest/v1/special_round_draw_topics_draft?status=eq.draft&select=id,text_kr,text_en,created_at&order=created_at.asc"),
+      ]);
+      if (!qRes.ok) throw new Error("그림주제 목록을 못 불러왔어요 (HTTP " + qRes.status + ")");
+      if (!dRes.ok) throw new Error("초안 목록을 못 불러왔어요 (HTTP " + dRes.status + ")");
+      drawRows = await qRes.json();
+      drawDrafts = await dRes.json();
+      renderDraw();
+    } catch (e) { showGlobalError(e.message); }
+  }
+  function renderDraw() {
+    document.getElementById("drawCount").textContent = drawRows.length + "개";
+    document.getElementById("drawNextTag").textContent = "+ 맨 뒤에 추가 (" + (drawRows.length + 1) + "번째)";
+    document.getElementById("drawPublishBtn").textContent = "바로 게시 (" + (drawRows.length + 1) + "번째로 추가)";
+
+    const list = document.getElementById("drawList");
+    if (drawRows.length === 0) {
+      list.innerHTML = `<li class="empty-state" style="display:block;">아직 등록된 주제가 없어요.</li>`;
+    } else {
+      list.innerHTML = drawRows.map((r, i) => {
+        const isHidden = r.status === "archived";
+        const badge = isHidden ? `<span class="badge hidden">숨김</span>` : `<span class="badge live">게시됨</span>`;
+        const isEditing = drawEditingId === r.id;
+        const koBlock = isEditing
+          ? `<div class="ko-edit"><textarea rows="2" id="drawEditBox-${r.id}">${escapeHtml(r.text_kr)}</textarea></div>
+             <div class="btn-row" style="justify-content:flex-start; margin-top:0;">
+               <button class="icon-btn" onclick="drawSaveKorean('${r.id}')">저장</button>
+               <button class="icon-btn" onclick="drawCancelEdit()">취소</button>
+             </div>`
+          : `<span class="ko">${escapeHtml(r.text_kr)}</span>`;
+        const toggleBtn = isHidden
+          ? `<button class="icon-btn" onclick="drawSetStatus('${r.id}','approved')">다시 노출</button>`
+          : `<button class="icon-btn" onclick="drawSetStatus('${r.id}','archived')">숨김</button>`;
+        return `<li>
+          <div class="reorder-slot" title="순서 변경 불가">${i + 1}</div>
+          <div class="txt">
+            ${badge}
+            ${koBlock}
+            <span class="en locked">${escapeHtml(r.text_en)} <a class="en-lock-tag" href="${TRANSLATIONS_CONSOLE_URL}" target="_blank" rel="noopener">🔒 번역 콘솔에서 수정</a></span>
+          </div>
+          <div class="row-actions">
+            ${isEditing ? "" : `<button class="icon-btn" onclick="drawStartEdit('${r.id}')">한국어만 수정</button>`}
+            ${isEditing ? "" : toggleBtn}
+            <button class="icon-btn" disabled title="삭제 대신 숨김만 가능">삭제 불가</button>
+          </div>
+        </li>`;
+      }).join("");
+    }
+
+    const draftsBox = document.getElementById("drawDraftsBox");
+    draftsBox.innerHTML = drawDrafts.map(d => `
+      <div class="draft-row">
+        <div><span class="badge draft">초안</span> <span class="txt">${escapeHtml(d.text_kr)}</span></div>
+        <div class="meta">${(d.created_at || "").slice(0, 10)} 저장됨 · <button class="icon-btn" onclick="drawPublishDraft('${d.id}')">게시</button></div>
+      </div>`).join("");
+  }
+  function drawStartEdit(id) { drawEditingId = id; renderDraw(); }
+  function drawCancelEdit() { drawEditingId = null; renderDraw(); }
+  async function drawSaveKorean(id) {
+    const el = document.getElementById("drawEditBox-" + id);
+    const val = el.value.trim();
+    if (!val) { alert("한국어 텍스트를 입력해주세요."); return; }
+    try {
+      await rpc("update_special_round_draw_korean", { p_id: id, p_text_kr: val });
+      drawEditingId = null;
+      await loadDrawTab();
+    } catch (e) { alert("저장 실패: " + e.message); }
+  }
+  async function drawSetStatus(id, status) {
+    try {
+      await rpc("set_special_round_draw_status", { p_id: id, p_status: status });
+      await loadDrawTab();
+    } catch (e) { alert("처리 실패: " + e.message); }
+  }
+  async function drawInsertDraft() {
+    const ko = document.getElementById("drawNewKo").value.trim();
+    const en = document.getElementById("drawNewEn").value.trim();
+    if (!ko || !en) { alert("한국어/English 둘 다 입력해주세요."); return null; }
+    const res = await apiFetch("/rest/v1/special_round_draw_topics_draft", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ text_kr: ko, text_en: en, created_by: session.user.id }),
+    });
+    if (!res.ok) { const err = await res.text(); throw new Error(err); }
+    const rows = await res.json();
+    return rows[0];
+  }
+  async function drawSaveDraft() {
+    try {
+      const row = await drawInsertDraft();
+      if (!row) return;
+      document.getElementById("drawNewKo").value = "";
+      document.getElementById("drawNewEn").value = "";
+      await loadDrawTab();
+    } catch (e) { alert("초안 저장 실패: " + e.message); }
+  }
+  async function drawPublishNew() {
+    try {
+      const row = await drawInsertDraft();
+      if (!row) return;
+      await rpc("publish_special_round_draw_draft", { p_draft_id: row.id });
+      document.getElementById("drawNewKo").value = "";
+      document.getElementById("drawNewEn").value = "";
+      await loadDrawTab();
+    } catch (e) { alert("게시 실패: " + e.message); }
+  }
+  async function drawPublishDraft(id) {
+    try {
+      await rpc("publish_special_round_draw_draft", { p_draft_id: id });
+      await loadDrawTab();
+    } catch (e) { alert("게시 실패: " + e.message); }
+  }
+
+  // ── 스페셜라운드 · 객관식 ──
+  let mcRows = [];
+  let mcDrafts = [];
+  let mcEditingId = null;
+
+  async function loadMcTab() {
+    showGlobalError(null);
+    try {
+      const cols = "id,text_kr,text_en,choices_kr,choices_en,member_choices,member_format_kr,member_format_en,status,order_key";
+      const draftCols = "id,text_kr,text_en,choices_kr,choices_en,member_choices,member_format_kr,member_format_en,created_at";
+      const [qRes, dRes] = await Promise.all([
+        apiFetch("/rest/v1/special_round_mc_questions?select=" + cols + "&order=order_key.asc"),
+        apiFetch("/rest/v1/special_round_mc_questions_draft?status=eq.draft&select=" + draftCols + "&order=created_at.asc"),
+      ]);
+      if (!qRes.ok) throw new Error("객관식 목록을 못 불러왔어요 (HTTP " + qRes.status + ")");
+      if (!dRes.ok) throw new Error("초안 목록을 못 불러왔어요 (HTTP " + dRes.status + ")");
+      mcRows = await qRes.json();
+      mcDrafts = await dRes.json();
+      renderMc();
+    } catch (e) { showGlobalError(e.message); }
+  }
+  function renderMc() {
+    document.getElementById("mcCount").textContent = mcRows.length + "개";
+    document.getElementById("mcNextTag").textContent = "+ 맨 뒤에 추가 (" + (mcRows.length + 1) + "번째)";
+    document.getElementById("mcPublishBtn").textContent = "바로 게시 (" + (mcRows.length + 1) + "번째로 추가)";
+
+    const list = document.getElementById("mcList");
+    if (mcRows.length === 0) {
+      list.innerHTML = `<li class="empty-state" style="display:block;">아직 등록된 문항이 없어요.</li>`;
+    } else {
+      list.innerHTML = mcRows.map((r, i) => {
+        const isHidden = r.status === "archived";
+        const badge = isHidden ? `<span class="badge hidden">숨김</span>` : `<span class="badge live">게시됨</span>`;
+        const isEditing = mcEditingId === r.id;
+        let body;
+        if (isEditing) {
+          let choiceInputs = "";
+          if (!r.member_choices) {
+            choiceInputs = (r.choices_kr || []).map(c =>
+              `<input class="mc-edit-choice-ko" value="${escapeHtml(c)}" style="margin-bottom:6px;">`
+            ).join("");
+          }
+          const formatInput = r.member_choices
+            ? `<div class="field-row"><label>선택지 표기 형식(선택사항)</label><input id="mcEditFormat-${r.id}" value="${escapeHtml(r.member_format_kr || "")}" placeholder="예: {0}의 하루"></div>`
+            : "";
+          body = `
+            <div class="ko-edit"><textarea rows="2" id="mcEditBox-${r.id}">${escapeHtml(r.text_kr)}</textarea></div>
+            ${!r.member_choices ? `<div id="mcEditChoices-${r.id}">${choiceInputs}</div>` : ""}
+            ${formatInput}
+            <div class="btn-row" style="justify-content:flex-start; margin-top:0;">
+              <button class="icon-btn" onclick="mcSaveKorean('${r.id}')">저장</button>
+              <button class="icon-btn" onclick="mcCancelEdit()">취소</button>
+            </div>`;
+        } else {
+          const choicesHtml = r.member_choices
+            ? `<span class="badge draft" style="margin-top:4px;">가족 구성원 전원 중 선택</span>${r.member_format_kr ? `<span class="en locked" style="margin-top:2px;">형식: ${escapeHtml(r.member_format_kr)}</span>` : ""}`
+            : `<div class="choices">${(r.choices_kr || []).map(c => `<span>${escapeHtml(c)}</span>`).join("")}</div>`;
+          body = `<span class="ko">${escapeHtml(r.text_kr)}</span>${choicesHtml}`;
+        }
+        const toggleBtn = isHidden
+          ? `<button class="icon-btn" onclick="mcSetStatus('${r.id}','approved')">다시 노출</button>`
+          : `<button class="icon-btn" onclick="mcSetStatus('${r.id}','archived')">숨김</button>`;
+        return `<li>
+          <div class="reorder-slot" title="순서 변경 불가">${i + 1}</div>
+          <div class="txt">
+            ${badge}
+            ${body}
+            <span class="en locked">${escapeHtml(r.text_en)} <a class="en-lock-tag" href="${TRANSLATIONS_CONSOLE_URL}" target="_blank" rel="noopener">🔒 영어는 번역 콘솔에서</a></span>
+          </div>
+          <div class="row-actions">
+            ${isEditing ? "" : `<button class="icon-btn" onclick="mcStartEdit('${r.id}')">한국어만 수정</button>`}
+            ${isEditing ? "" : toggleBtn}
+            <button class="icon-btn" disabled title="삭제 대신 숨김만 가능">삭제 불가</button>
+          </div>
+        </li>`;
+      }).join("");
+    }
+
+    const draftsBox = document.getElementById("mcDraftsBox");
+    draftsBox.innerHTML = mcDrafts.map(d => `
+      <div class="draft-row">
+        <div><span class="badge draft">초안</span> <span class="txt">${escapeHtml(d.text_kr)}</span></div>
+        <div class="meta">${(d.created_at || "").slice(0, 10)} 저장됨 · <button class="icon-btn" onclick="mcPublishDraft('${d.id}')">게시</button></div>
+      </div>`).join("");
+  }
+  function mcStartEdit(id) { mcEditingId = id; renderMc(); }
+  function mcCancelEdit() { mcEditingId = null; renderMc(); }
+  async function mcSaveKorean(id) {
+    const row = mcRows.find(r => r.id === id);
+    const textEl = document.getElementById("mcEditBox-" + id);
+    const textKr = textEl.value.trim();
+    if (!textKr) { alert("질문 텍스트를 입력해주세요."); return; }
+    let choicesKr = null;
+    if (!row.member_choices) {
+      const inputs = document.querySelectorAll("#mcEditChoices-" + id + " .mc-edit-choice-ko");
+      choicesKr = Array.from(inputs).map(i => i.value.trim());
+      if (choicesKr.some(c => !c)) { alert("선택지를 모두 입력해주세요."); return; }
+    }
+    const formatEl = document.getElementById("mcEditFormat-" + id);
+    const memberFormatKr = row.member_choices ? ((formatEl && formatEl.value.trim()) || null) : null;
+    try {
+      await rpc("update_special_round_mc_korean", { p_id: id, p_text_kr: textKr, p_choices_kr: choicesKr, p_member_format_kr: memberFormatKr });
+      mcEditingId = null;
+      await loadMcTab();
+    } catch (e) { alert("저장 실패: " + e.message); }
+  }
+  async function mcSetStatus(id, status) {
+    try {
+      await rpc("set_special_round_mc_status", { p_id: id, p_status: status });
+      await loadMcTab();
+    } catch (e) { alert("처리 실패: " + e.message); }
+  }
+
+  // 맨 뒤 추가 폼 — 선택지 2~6개 동적 입력, "가족 구성원 전원 중 선택" 토글.
+  function mcChoiceRowHtml(n) {
+    return `<div class="mc-choice-row" style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+      <input class="mc-choice-ko" placeholder="선택지 ${n} (한국어)" style="flex:1;">
+      <input class="mc-choice-en" placeholder="선택지 ${n} (English)" style="flex:1;">
+      <button class="icon-btn" type="button" onclick="mcRemoveChoiceRow(this)">삭제</button>
+    </div>`;
+  }
+  function mcRenumberChoiceRows() {
+    const wrap = document.getElementById("mcNewChoicesList");
+    wrap.querySelectorAll(".mc-choice-row").forEach((row, i) => {
+      row.querySelector(".mc-choice-ko").placeholder = `선택지 ${i + 1} (한국어)`;
+      row.querySelector(".mc-choice-en").placeholder = `선택지 ${i + 1} (English)`;
+    });
+  }
+  function mcAddChoiceRow() {
+    const wrap = document.getElementById("mcNewChoicesList");
+    const count = wrap.querySelectorAll(".mc-choice-row").length;
+    if (count >= 6) { alert("선택지는 최대 6개까지예요."); return; }
+    wrap.insertAdjacentHTML("beforeend", mcChoiceRowHtml(count + 1));
+  }
+  function mcRemoveChoiceRow(btn) {
+    const wrap = document.getElementById("mcNewChoicesList");
+    const count = wrap.querySelectorAll(".mc-choice-row").length;
+    if (count <= 2) { alert("선택지는 최소 2개 필요해요."); return; }
+    btn.closest(".mc-choice-row").remove();
+    mcRenumberChoiceRows();
+  }
+  function mcToggleMemberMode() {
+    const isMember = document.getElementById("mcNewMemberToggle").checked;
+    document.getElementById("mcNewChoicesWrap").hidden = isMember;
+    document.getElementById("mcNewMemberFormatWrap").hidden = !isMember;
+  }
+  function mcResetNewForm() {
+    document.getElementById("mcNewKo").value = "";
+    document.getElementById("mcNewEn").value = "";
+    document.getElementById("mcNewMemberToggle").checked = false;
+    document.getElementById("mcNewMemberFormatKo").value = "";
+    document.getElementById("mcNewMemberFormatEn").value = "";
+    document.getElementById("mcNewChoicesWrap").hidden = false;
+    document.getElementById("mcNewMemberFormatWrap").hidden = true;
+    document.getElementById("mcNewChoicesList").innerHTML = mcChoiceRowHtml(1) + mcChoiceRowHtml(2);
+  }
+  function mcCollectNewForm() {
+    const textKr = document.getElementById("mcNewKo").value.trim();
+    const textEn = document.getElementById("mcNewEn").value.trim();
+    if (!textKr || !textEn) { alert("질문 한국어/English 둘 다 입력해주세요."); return null; }
+    const isMember = document.getElementById("mcNewMemberToggle").checked;
+    if (isMember) {
+      const formatKo = document.getElementById("mcNewMemberFormatKo").value.trim() || null;
+      const formatEn = document.getElementById("mcNewMemberFormatEn").value.trim() || null;
+      return { text_kr: textKr, text_en: textEn, choices_kr: null, choices_en: null, member_choices: true, member_format_kr: formatKo, member_format_en: formatEn };
+    }
+    const koInputs = document.querySelectorAll("#mcNewChoicesList .mc-choice-ko");
+    const enInputs = document.querySelectorAll("#mcNewChoicesList .mc-choice-en");
+    const choicesKo = Array.from(koInputs).map(i => i.value.trim());
+    const choicesEn = Array.from(enInputs).map(i => i.value.trim());
+    if (choicesKo.length < 2 || choicesKo.some(c => !c) || choicesEn.some(c => !c)) {
+      alert("선택지를 최소 2개, 한국어/English 모두 입력해주세요.");
+      return null;
+    }
+    return { text_kr: textKr, text_en: textEn, choices_kr: choicesKo, choices_en: choicesEn, member_choices: false, member_format_kr: null, member_format_en: null };
+  }
+  async function mcInsertDraft() {
+    const payload = mcCollectNewForm();
+    if (!payload) return null;
+    payload.created_by = session.user.id;
+    const res = await apiFetch("/rest/v1/special_round_mc_questions_draft", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) { const err = await res.text(); throw new Error(err); }
+    const rows = await res.json();
+    return rows[0];
+  }
+  async function mcSaveDraft() {
+    try {
+      const row = await mcInsertDraft();
+      if (!row) return;
+      mcResetNewForm();
+      await loadMcTab();
+    } catch (e) { alert("초안 저장 실패: " + e.message); }
+  }
+  async function mcPublishNew() {
+    try {
+      const row = await mcInsertDraft();
+      if (!row) return;
+      await rpc("publish_special_round_mc_draft", { p_draft_id: row.id });
+      mcResetNewForm();
+      await loadMcTab();
+    } catch (e) { alert("게시 실패: " + e.message); }
+  }
+  async function mcPublishDraft(id) {
+    try {
+      await rpc("publish_special_round_mc_draft", { p_draft_id: id });
+      await loadMcTab();
+    } catch (e) { alert("게시 실패: " + e.message); }
+  }
+
   // ── 가족별 특별 질문 ──
   let familySearchTimer = null;
   function familySearchDebounced() {
@@ -699,6 +1096,7 @@
 
   // ── 시작 ──
   (async function init() {
+    mcResetNewForm();
     const handledOAuth = await handleOAuthCallback();
     if (handledOAuth) return;
     session = getSession();
