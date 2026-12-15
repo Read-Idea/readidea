@@ -196,6 +196,11 @@
   .badge.approved { background: var(--accent-soft); color: var(--accent-ink); }
   .badge.applied { background: var(--good-soft); color: var(--good); }
 
+  /* 적용완료 행에서 "실제 값 vs 제안"이 같은지 — 2026-12-15(유저 요청) */
+  .match-badge { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+  .match-badge.match-ok { background: var(--good-soft); color: var(--good); }
+  .match-badge.match-bad { background: var(--danger-soft); color: var(--danger); }
+
   /* 체크/비고 — 2026-12-14(유저 지정) "비고랑 체크가 같은 칸에 있어서 애매해" → 칸을
      분리. DB엔 이미 note/note_checked가 별도 컬럼이라 화면(여기)만 나누면 됨. */
   .check-cell { min-width: 40px; text-align: center; }
@@ -717,10 +722,17 @@
             <div class="en-empty">수정 없음</div>
             <div class="edit-actions"><button class="small" onclick="startEdit('${jsKey(r.key)}')">제안 입력</button></div></div>`;
       }
+      // 적용완료 상태일 때만 "실제 값 vs 제안이 같은지" 뱃지 — 2026-12-15, 유저 요청. applied가
+      // 아닌 행엔 안 보임(제안만 있고 아직 반영 전이라 비교가 의미 없음).
+      const matchBadge = r.status === "applied"
+        ? (r.currentEn.trim() === r.proposedEn.trim()
+            ? `<span class="match-badge match-ok">일치 ✓</span>`
+            : `<span class="match-badge match-bad">불일치 ✗</span>`)
+        : "";
       return `<tr>
         <td class="key-cell"><code>${escapeHtml(r.key)}</code><span class="screen-tag">${escapeHtml(r.screen)}</span></td>
         <td class="ko-cell">${escapeHtml(r.ko) || '<span class="en-empty">—</span>'}</td>
-        <td class="en-cell"><div class="en-current">${escapeHtml(r.currentEn) || '<span class="en-empty">(빈 값)</span>'}</div></td>
+        <td class="en-cell"><div class="en-current">${escapeHtml(r.currentEn) || '<span class="en-empty">(빈 값)</span>'}</div>${matchBadge}</td>
         <td class="en-cell">${proposedCell}</td>
         <td><span class="badge ${meta.cls}"><span class="dot"></span>${meta.label}</span></td>
         <td class="check-cell">
