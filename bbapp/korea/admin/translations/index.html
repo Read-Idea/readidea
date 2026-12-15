@@ -160,6 +160,12 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
   button.ghost { background: transparent; border-color: transparent; color: var(--accent); padding: 6px 8px; }
+  a.btn-link {
+    font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    padding: 8px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  a.btn-link:hover { border-color: var(--accent); color: var(--accent-ink); }
   button.small { padding: 5px 10px; font-size: 12px; }
   button:disabled { opacity: .5; cursor: not-allowed; }
 
@@ -271,6 +277,7 @@
       <p>영문 번역을 화면별로 확인하고, 수정 제안 → 승인 → 적용 순서로 반영합니다.</p>
     </div>
     <div class="right-controls">
+      <a class="btn-link" href="https://claude.ai/artifact/2kKRWQW8gG4ehTVjoNktg3" target="_blank" rel="noopener">🗂 질문 콘텐츠 관리</a>
       <input type="search" id="searchInput" placeholder="키 또는 텍스트 검색" oninput="render()">
       <button class="ghost" onclick="signOut()">로그아웃</button>
     </div>
