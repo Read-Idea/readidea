@@ -171,7 +171,7 @@
 
   .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
   .table-scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 980px; }
+  table { border-collapse: collapse; width: 100%; min-width: 980px; table-layout: fixed; }
   thead th {
     text-align: left; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase;
     color: var(--ink-faint); font-weight: 600; padding: 12px 14px; border-bottom: 1px solid var(--border);
@@ -180,7 +180,7 @@
   tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border-soft); font-size: 13px; vertical-align: top; }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover:not(.group-header) { background: var(--border-soft); }
-  .key-cell { white-space: nowrap; }
+  .key-cell { white-space: normal; overflow-wrap: anywhere; }
   .key-cell .screen-tag { display: block; font-size: 11px; color: var(--ink-faint); margin-top: 3px; }
   .ko-cell { color: var(--ink-muted); max-width: 190px; }
   .en-cell { max-width: 220px; }
@@ -309,10 +309,10 @@
       <table>
         <thead>
           <tr>
-            <th style="width:14%">키 / 화면</th>
-            <th style="width:11%">한국어</th>
+            <th style="width:12%">키 / 화면</th>
+            <th style="width:15%">한국어</th>
             <th style="width:13%">현재 영문</th>
-            <th style="width:17%">수정 제안</th>
+            <th style="width:16%">수정 제안</th>
             <th style="width:8%">상태</th>
             <th style="width:6%">체크</th>
             <th style="width:13%">비고</th>
@@ -374,6 +374,37 @@
     const cm = suffix.match(/^Choices\[(\d+)\]$/);
     if (cm) return `A${parseInt(cm[1], 10) + 1} · 선택지${parseInt(cm[1], 10) + 1}`;
     if (suffix === "MemberFormat") return "FMT · 선택지 형식";
+    return suffix;
+  }
+
+  // ── 성격유형검사(PersonalityQuiz) 질문단위 그룹핑 — 2026-12-17(유저 요청, "다른 것들과
+  // 같이 번역 콘솔 웹사이트에 들어가면 좋겠다" + "스폐셜 라운드 다지선다처럼 질문과 답을 잘
+  // 묶어줘야 하고") — 위 McQuestions 그룹핑을 그대로 미러링. 3개 하위그룹(Stage1Questions
+  // 5문항×4지선다, Stage2Questions 6문항×양자택일, Messages 6개 안내문구)이 전부 idx 0부터
+  // 시작하므로 McMeta와 달리 그룹명도 같이 구분해야 함. ──
+  const PQ_SCREEN_LABEL = "온보딩 - 성격유형검사";
+  const PQ_GROUP_LABEL = {
+    Stage1Questions: "1차 질문(4지선다)",
+    Stage2Questions: "2차 분기질문(양자택일)",
+    Messages: "안내 메시지",
+  };
+  const PQ_GROUP_TOTAL = { Stage1Questions: 5, Stage2Questions: 6, Messages: 6 };
+  const PQ_GROUP_ORDER = ["Stage1Questions", "Stage2Questions", "Messages"];
+  function pqMeta(key) {
+    const m = (key || "").match(/^specialarray\.PersonalityQuiz\.(Stage1Questions|Stage2Questions|Messages)\.(\d+)\.(.+)$/);
+    if (!m) return null;
+    return { group: m[1], idx: parseInt(m[2], 10), suffix: m[3] };
+  }
+  function pqSuffixRank(suffix) {
+    if (suffix === "Text") return 0;
+    const cm = suffix.match(/^Choices\[(\d+)\]$/);
+    if (cm) return 1000 + parseInt(cm[1], 10);
+    return 5000;
+  }
+  function pqSuffixLabel(group, suffix) {
+    if (suffix === "Text") return group === "Messages" ? "MSG · 메시지 본문" : "Q · 질문 본문";
+    const cm = suffix.match(/^Choices\[(\d+)\]$/);
+    if (cm) return `A${parseInt(cm[1], 10) + 1} · 선택지${parseInt(cm[1], 10) + 1}`;
     return suffix;
   }
   let lastVisitAt = null; // 직전 방문 시각(ISO) — 이번 방문에서 들어온 신규 행 NEW뱃지 기준
@@ -791,6 +822,30 @@
     return html;
   }
 
+  // 성격유형검사 전용 — 그룹(Stage1Questions/Stage2Questions/Messages)별로, 그 안에서 질문
+  // 번호별로 그룹 헤더 행을 끼워넣어 렌더링.
+  function renderPqGroupedHtml(filtered) {
+    const withMeta = filtered.map(r => ({ r, m: pqMeta(r.key) })).filter(x => x.m);
+    const withoutMeta = filtered.filter(r => !pqMeta(r.key));
+    withMeta.sort((a, b) =>
+      (PQ_GROUP_ORDER.indexOf(a.m.group) - PQ_GROUP_ORDER.indexOf(b.m.group)) ||
+      (a.m.idx - b.m.idx) ||
+      (pqSuffixRank(a.m.suffix) - pqSuffixRank(b.m.suffix))
+    );
+    let html = "";
+    let lastGroup = null, lastIdx = null;
+    withMeta.forEach(({ r, m }) => {
+      if (m.group !== lastGroup || m.idx !== lastIdx) {
+        const total = PQ_GROUP_TOTAL[m.group] || 0;
+        html += `<tr class="group-header"><td colspan="8">${PQ_GROUP_LABEL[m.group] || m.group} ${m.idx + 1} / ${total}<span class="sub">PersonalityQuiz.${m.group}.${m.idx}</span></td></tr>`;
+        lastGroup = m.group; lastIdx = m.idx;
+      }
+      html += renderRowHtml(r, pqSuffixLabel(m.group, m.suffix), "group-item");
+    });
+    if (withoutMeta.length > 0) html += withoutMeta.map(r => renderRowHtml(r)).join("");
+    return html;
+  }
+
   function renderTable() {
     const q = document.getElementById("searchInput").value.trim().toLowerCase();
     const filtered = rows.filter(r => {
@@ -815,6 +870,9 @@
     if (activeScreen === MC_SCREEN_LABEL) {
       tbody.className = "mc-grouped";
       tbody.innerHTML = renderMcGroupedHtml(filtered);
+    } else if (activeScreen === PQ_SCREEN_LABEL) {
+      tbody.className = "mc-grouped";
+      tbody.innerHTML = renderPqGroupedHtml(filtered);
     } else {
       tbody.className = "";
       tbody.innerHTML = filtered.map(r => renderRowHtml(r)).join("");
