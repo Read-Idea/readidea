@@ -212,7 +212,15 @@
   .check-cell { min-width: 40px; text-align: center; }
   .check-cell input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
   .note-cell { min-width: 140px; }
-  .note-text { border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 12px; font-family: inherit; padding: 2px 4px; border-radius: 5px; width: 100%; }
+  /* 2026-12-22(유저 지정) "비고가 너무 보기 힘들게 잘려 보임" — input(한 줄)이라 다른 칸(한국어/
+     영문)처럼 줄바꿈이 안 돼서 긴 메모가 안에서 말없이 숨어버리던 문제. textarea로 바꿔서
+     폭은 그대로 두고(다른 칸한테서 폭을 안 뺏음) 세로로만 늘어나게 함. 아주 긴 메모는
+     max-height 넘는 순간부터 칸 안에서만 세로 스크롤(행 전체가 끝없이 길어지는 것도 방지). */
+  .note-text {
+    border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 12px;
+    font-family: inherit; padding: 2px 4px; border-radius: 5px; width: 100%;
+    display: block; resize: none; line-height: 1.5; min-height: 2.6em; max-height: 6em; overflow-y: auto;
+  }
   .note-text:hover, .note-text:focus { border-color: var(--border); background: var(--surface-raised); }
   .note-text.checked { color: var(--ink); }
 
@@ -866,7 +874,7 @@
         ${hasNoteText(r) ? `<input type="checkbox" ${r.noteReviewed ? "checked" : ""} onchange="toggleNoteReviewed('${jsKey(r.key)}')">` : '<span class="en-empty">—</span>'}
       </td>
       <td class="note-cell">
-        <input type="text" class="note-text ${r.noteChecked ? "checked" : ""}" value="${escapeHtml(r.note)}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">
+        <textarea class="note-text ${r.noteChecked ? "checked" : ""}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">${escapeHtml(r.note)}</textarea>
       </td>
       <td class="date-cell">${formatDate(r.createdAt)}${isNew(r) ? '<span class="new-badge">NEW</span>' : ""}</td>
     </tr>`;
