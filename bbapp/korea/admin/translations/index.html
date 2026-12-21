@@ -300,8 +300,26 @@
     <div class="quest-sub-label">퀘스트 세부 선택</div>
     <div class="chip-row sub-chip-row" id="questSubChips"></div>
   </div>
+  <!-- 비고 3단 필터 — 2026-12-22(유저 요청) "내용 있음/없음" + "번역자 체크" + "관리자 확인"을
+       서로 다른 축으로 분리. 체크/확인은 모두 그 시점에 화면에 걸려있는 "비고 내용" 선택 범위
+       안에서만 집계(scoped) — 범위를 바꾸면 숫자가 그 범위 기준으로 다시 세어짐. -->
   <div class="toolbar">
-    <div class="chip-row" id="noteChips"></div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div class="quest-sub-label">비고 내용</div>
+      <div class="chip-row" id="noteContentChips"></div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div class="quest-sub-label">비고 체크 (번역자)</div>
+      <div class="chip-row" id="noteChips"></div>
+    </div>
+  </div>
+  <div class="toolbar" id="noteReviewedToolbar">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div class="quest-sub-label">비고 확인 (관리자)</div>
+      <div class="chip-row" id="noteReviewedChips"></div>
+    </div>
   </div>
 
   <div class="table-card">
@@ -310,13 +328,14 @@
         <thead>
           <tr>
             <th style="width:12%">키 / 화면</th>
-            <th style="width:15%">한국어</th>
-            <th style="width:13%">현재 영문</th>
-            <th style="width:16%">수정 제안</th>
+            <th style="width:14%">한국어</th>
+            <th style="width:12%">현재 영문</th>
+            <th style="width:15%">수정 제안</th>
             <th style="width:8%">상태</th>
-            <th style="width:6%">체크</th>
-            <th style="width:13%">비고</th>
-            <th style="width:11%">등록일</th>
+            <th style="width:6%">체크<br><span style="font-weight:500;text-transform:none;">(번역자)</span></th>
+            <th style="width:6%">확인<br><span style="font-weight:500;text-transform:none;">(관리자)</span></th>
+            <th style="width:12%">비고</th>
+            <th style="width:10%">등록일</th>
           </tr>
         </thead>
         <tbody id="tableBody"></tbody>
@@ -346,7 +365,13 @@
   let session = null; // { access_token, refresh_token, user, expires_at }
   let activeScreen = "전체";
   let activeStatus = "전체";
-  let activeNoteFilter = "전체"; // "전체" | "checked" | "unchecked"
+  let activeNoteFilter = "전체"; // "전체" | "checked" | "unchecked" — 번역자 체크(note_checked)
+  // 비고 내용 유무 + 관리자 확인(note_reviewed) — 2026-12-22(유저 요청, migration_149).
+  // note_checked(번역자가 비고를 남기며 스스로 체크)와 note_reviewed(관리자인 내가 그 비고를
+  // 읽고 처리했는지)는 서로 다른 사람·다른 시점의 플래그라 별도 컬럼/별도 필터로 분리.
+  let activeNoteContent = "전체"; // "전체" | "has" | "empty"
+  let activeNoteReviewedFilter = "전체"; // "전체" | "reviewed" | "unreviewed" — note_reviewed 기준
+  function hasNoteText(r) { return (r.note || "").trim().length > 0; }
   let activeQuestSub = "전체"; // 퀘스트 그룹 칩이 활성일 때, 그 안에서 더 좁힌 개별 퀘스트 screen 값
   const QUEST_GROUP_LABEL = "퀘스트";
   function isQuestScreen(screen) { return (screen || "").indexOf(QUEST_GROUP_LABEL) === 0; }
@@ -617,6 +642,7 @@
       rows = data.map(r => ({
         key: r.key, screen: r.screen, ko: r.korean, currentEn: r.current_en,
         proposedEn: r.proposed_en || "", status: r.status, note: r.note || "", noteChecked: r.note_checked,
+        noteReviewed: r.note_reviewed,
         createdAt: r.created_at || null,
       }));
       // 기본 정렬: 최신 등록순 — "새로 생긴 거 빠르게 알아채기"가 목적이라 항상 위로 몰아줌
@@ -732,22 +758,64 @@
       return chipHtmlWithBadge(s.name, s.count, s.unread, active, `setQuestSub('${s.name.replace(/'/g, "\\'")}')`);
     }).join("");
   }
-  function renderNoteChips() {
-    const checkedCount = rows.filter(r => r.noteChecked).length;
+  // 비고 내용 유무로 먼저 좁힌 행 집합 — 아래 체크/확인 칩은 전부 이 범위 안에서 집계됨.
+  function noteContentFilteredRows() {
+    return rows.filter(r => {
+      if (activeNoteContent === "has") return hasNoteText(r);
+      if (activeNoteContent === "empty") return !hasNoteText(r);
+      return true;
+    });
+  }
+  function renderNoteContentChips() {
+    const hasCount = rows.filter(hasNoteText).length;
     const options = [
-      { k: "전체", label: "비고 전체", count: rows.length },
+      { k: "전체", label: "전체", count: rows.length },
+      { k: "has", label: "내용 있음", count: hasCount },
+      { k: "empty", label: "내용 없음", count: rows.length - hasCount },
+    ];
+    document.getElementById("noteContentChips").innerHTML = options.map(o => {
+      const active = activeNoteContent === o.k ? "active" : "";
+      return `<button type="button" class="chip ${active}" onclick="setNoteContent('${o.k}')">${escapeHtml(o.label)} <span class="count">${o.count}</span></button>`;
+    }).join("");
+  }
+  function renderNoteChips() {
+    const scoped = noteContentFilteredRows();
+    const checkedCount = scoped.filter(r => r.noteChecked).length;
+    const options = [
+      { k: "전체", label: "비고 전체", count: scoped.length },
       { k: "checked", label: "비고 체크됨", count: checkedCount },
-      { k: "unchecked", label: "비고 체크안됨", count: rows.length - checkedCount },
+      { k: "unchecked", label: "비고 체크안됨", count: scoped.length - checkedCount },
     ];
     document.getElementById("noteChips").innerHTML = options.map(o => {
       const active = activeNoteFilter === o.k ? "active" : "";
       return `<button type="button" class="chip ${active}" onclick="setNoteFilter('${o.k}')">${escapeHtml(o.label)} <span class="count">${o.count}</span></button>`;
     }).join("");
   }
+  // 비고 확인(관리자, note_reviewed) — 비고 내용이 있는 행에서만 의미가 있어서 noteContentFilteredRows()
+  // 중에서도 hasNoteText인 것만 분모로 씀. "내용 없음"을 고르면 분모가 0이 돼서 칩 자체가 흐려짐.
+  function renderNoteReviewedChips() {
+    const reviewable = noteContentFilteredRows().filter(hasNoteText);
+    const reviewedCount = reviewable.filter(r => r.noteReviewed).length;
+    const options = [
+      { k: "전체", label: "확인 전체", count: reviewable.length },
+      { k: "reviewed", label: "확인됨", count: reviewedCount },
+      { k: "unreviewed", label: "미확인", count: reviewable.length - reviewedCount },
+    ];
+    document.getElementById("noteReviewedChips").innerHTML = options.map(o => {
+      const active = activeNoteReviewedFilter === o.k ? "active" : "";
+      return `<button type="button" class="chip ${active}" onclick="setNoteReviewedFilter('${o.k}')">${escapeHtml(o.label)} <span class="count">${o.count}</span></button>`;
+    }).join("");
+    const wrap = document.getElementById("noteReviewedToolbar");
+    const disabled = activeNoteContent === "empty";
+    wrap.style.opacity = disabled ? ".45" : "";
+    wrap.style.pointerEvents = disabled ? "none" : "";
+  }
   function setScreen(name) { activeScreen = name; activeQuestSub = "전체"; render(); }
   function setQuestSub(name) { activeQuestSub = name; render(); }
   function setStatus(key) { activeStatus = (activeStatus === key) ? "전체" : key; render(); }
+  function setNoteContent(key) { activeNoteContent = key; activeNoteFilter = "전체"; activeNoteReviewedFilter = "전체"; render(); }
   function setNoteFilter(key) { activeNoteFilter = key; render(); }
+  function setNoteReviewedFilter(key) { activeNoteReviewedFilter = key; render(); }
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
   }
@@ -794,6 +862,9 @@
       <td class="check-cell">
         <input type="checkbox" ${r.noteChecked ? "checked" : ""} onchange="toggleNote('${jsKey(r.key)}')">
       </td>
+      <td class="check-cell">
+        ${hasNoteText(r) ? `<input type="checkbox" ${r.noteReviewed ? "checked" : ""} onchange="toggleNoteReviewed('${jsKey(r.key)}')">` : '<span class="en-empty">—</span>'}
+      </td>
       <td class="note-cell">
         <input type="text" class="note-text ${r.noteChecked ? "checked" : ""}" value="${escapeHtml(r.note)}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">
       </td>
@@ -811,7 +882,7 @@
     let lastIdx = null;
     withMeta.forEach(({ r, m }) => {
       if (m.idx !== lastIdx) {
-        html += `<tr class="group-header"><td colspan="8">질문 ${m.idx + 1} / ${totalMcCount}<span class="sub">McQuestions.${m.idx}</span></td></tr>`;
+        html += `<tr class="group-header"><td colspan="9">질문 ${m.idx + 1} / ${totalMcCount}<span class="sub">McQuestions.${m.idx}</span></td></tr>`;
         lastIdx = m.idx;
       }
       html += renderRowHtml(r, mcSuffixLabel(m.suffix), "group-item");
@@ -837,7 +908,7 @@
     withMeta.forEach(({ r, m }) => {
       if (m.group !== lastGroup || m.idx !== lastIdx) {
         const total = PQ_GROUP_TOTAL[m.group] || 0;
-        html += `<tr class="group-header"><td colspan="8">${PQ_GROUP_LABEL[m.group] || m.group} ${m.idx + 1} / ${total}<span class="sub">PersonalityQuiz.${m.group}.${m.idx}</span></td></tr>`;
+        html += `<tr class="group-header"><td colspan="9">${PQ_GROUP_LABEL[m.group] || m.group} ${m.idx + 1} / ${total}<span class="sub">PersonalityQuiz.${m.group}.${m.idx}</span></td></tr>`;
         lastGroup = m.group; lastIdx = m.idx;
       }
       html += renderRowHtml(r, pqSuffixLabel(m.group, m.suffix), "group-item");
@@ -856,15 +927,19 @@
         return false;
       }
       if (activeStatus !== "전체" && r.status !== activeStatus) return false;
+      if (activeNoteContent === "has" && !hasNoteText(r)) return false;
+      if (activeNoteContent === "empty" && hasNoteText(r)) return false;
       if (activeNoteFilter === "checked" && !r.noteChecked) return false;
       if (activeNoteFilter === "unchecked" && r.noteChecked) return false;
+      if (activeNoteReviewedFilter === "reviewed" && !r.noteReviewed) return false;
+      if (activeNoteReviewedFilter === "unreviewed" && (!hasNoteText(r) || r.noteReviewed)) return false;
       if (!q) return true;
       return r.key.toLowerCase().includes(q) || r.ko.includes(q) || r.currentEn.toLowerCase().includes(q) || r.proposedEn.toLowerCase().includes(q);
     });
     const tbody = document.getElementById("tableBody");
     if (filtered.length === 0) {
       tbody.className = "";
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
       return;
     }
     if (activeScreen === MC_SCREEN_LABEL) {
@@ -913,13 +988,22 @@
     if (ok) row.noteChecked = next;
     render();
   }
+  // 관리자(나)가 번역자의 비고를 읽고 처리했는지 — note_checked(번역자용)와 별도 컬럼
+  // (note_reviewed, migration_149). 2026-12-22 유저 요청.
+  async function toggleNoteReviewed(key) {
+    const row = rows.find(r => r.key === key);
+    const next = !row.noteReviewed;
+    const ok = await patchRow(key, { note_reviewed: next });
+    if (ok) row.noteReviewed = next;
+    render();
+  }
   async function editNote(key, val) {
     const row = rows.find(r => r.key === key);
     const ok = await patchRow(key, { note: val });
     if (ok) row.note = val;
   }
 
-  function render() { renderSummary(); renderChips(); renderNoteChips(); renderTable(); }
+  function render() { renderSummary(); renderChips(); renderNoteContentChips(); renderNoteChips(); renderNoteReviewedChips(); renderTable(); }
 
   // ── 시작 ──
   (async function init() {
