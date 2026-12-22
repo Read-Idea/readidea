@@ -333,6 +333,14 @@
 
   <div class="summary-row" id="summaryRow"></div>
 
+  <!-- 수정 제안 유무 — 2026-12-23(유저 요청) "제안 있고 없고도 분류". 상태 타일과는 별개 축이라
+       상태 필터와 동시에 선택해서 더 좁힐 수 있음(비고 3단 필터와 같은 구조). -->
+  <div class="toolbar">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div class="quest-sub-label">수정 제안</div>
+      <div class="chip-row" id="proposalChips"></div>
+    </div>
+  </div>
   <div class="toolbar">
     <div class="chip-row" id="screenChips"></div>
   </div>
@@ -413,6 +421,14 @@
   let activeNoteContent = "전체"; // "전체" | "has" | "empty"
   let activeNoteReviewedFilter = "전체"; // "전체" | "reviewed" | "unreviewed" — note_reviewed 기준
   function hasNoteText(r) { return (r.note || "").trim().length > 0; }
+  // 수정 제안 유무 — 2026-12-23(유저 요청) "수정제안 있고 없고도 분류할 수 있게". 상태(status)
+  // 타일과는 별개 축: 평소엔 제안 입력/취소가 proposed_en과 status를 항상 같이 바꿔서 거의
+  // "제안 있음"≈"상태≠없음"이지만, 상태별 4개 타일(수정됨/브리핑됨/승인됨/적용완료)을 따로따로
+  // 누르지 않고도 "제안이 있는 행 전부"를 한 번에 보고 싶다는 요청이라 proposed_en 값 자체를
+  // 직접 보는 별도 칩으로 추가(상태 타일과 동시 선택해서 더 좁히는 것도 가능). UI목업 승인,
+  // https://claude.ai/artifact/5NCq36jP49no3B2XT4YRVM
+  let activeProposal = "전체"; // "전체" | "has" | "empty"
+  function hasProposal(r) { return (r.proposedEn || "").trim().length > 0; }
   let activeQuestSub = "전체"; // 퀘스트 그룹 칩이 활성일 때, 그 안에서 더 좁힌 개별 퀘스트 screen 값
   const QUEST_GROUP_LABEL = "퀘스트";
   function isQuestScreen(screen) { return (screen || "").indexOf(QUEST_GROUP_LABEL) === 0; }
@@ -807,6 +823,18 @@
       return true;
     });
   }
+  function renderProposalChips() {
+    const hasCount = rows.filter(hasProposal).length;
+    const options = [
+      { k: "전체", label: "전체", count: rows.length },
+      { k: "has", label: "제안 있음", count: hasCount },
+      { k: "empty", label: "제안 없음", count: rows.length - hasCount },
+    ];
+    document.getElementById("proposalChips").innerHTML = options.map(o => {
+      const active = activeProposal === o.k ? "active" : "";
+      return `<button type="button" class="chip ${active}" onclick="setProposal('${o.k}')">${escapeHtml(o.label)} <span class="count">${o.count}</span></button>`;
+    }).join("");
+  }
   function renderNoteContentChips() {
     const hasCount = rows.filter(hasNoteText).length;
     const options = [
@@ -857,6 +885,7 @@
   function setNoteContent(key) { activeNoteContent = key; activeNoteFilter = "전체"; activeNoteReviewedFilter = "전체"; render(); }
   function setNoteFilter(key) { activeNoteFilter = key; render(); }
   function setNoteReviewedFilter(key) { activeNoteReviewedFilter = key; render(); }
+  function setProposal(key) { activeProposal = key; render(); }
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
   }
@@ -986,6 +1015,8 @@
         return false;
       }
       if (activeStatus !== "전체" && r.status !== activeStatus) return false;
+      if (activeProposal === "has" && !hasProposal(r)) return false;
+      if (activeProposal === "empty" && hasProposal(r)) return false;
       if (activeNoteContent === "has" && !hasNoteText(r)) return false;
       if (activeNoteContent === "empty" && hasNoteText(r)) return false;
       if (activeNoteFilter === "checked" && !r.noteChecked) return false;
@@ -1099,7 +1130,7 @@
     render();
   }
 
-  function render() { renderSummary(); renderChips(); renderNoteContentChips(); renderNoteChips(); renderNoteReviewedChips(); renderTable(); }
+  function render() { renderSummary(); renderChips(); renderProposalChips(); renderNoteContentChips(); renderNoteChips(); renderNoteReviewedChips(); renderTable(); }
 
   // ── 시작 ──
   (async function init() {
