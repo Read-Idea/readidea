@@ -235,17 +235,26 @@
   .check-cell { min-width: 40px; text-align: center; }
   .check-cell input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
   .note-cell { min-width: 140px; }
-  /* 2026-12-22(유저 지정) "비고가 너무 보기 힘들게 잘려 보임" — input(한 줄)이라 다른 칸(한국어/
-     영문)처럼 줄바꿈이 안 돼서 긴 메모가 안에서 말없이 숨어버리던 문제. textarea로 바꿔서
-     폭은 그대로 두고(다른 칸한테서 폭을 안 뺏음) 세로로만 늘어나게 함. 아주 긴 메모는
-     max-height 넘는 순간부터 칸 안에서만 세로 스크롤(행 전체가 끝없이 길어지는 것도 방지). */
-  .note-text {
-    border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 12px;
-    font-family: inherit; padding: 2px 4px; border-radius: 5px; width: 100%;
-    display: block; resize: none; line-height: 1.5; min-height: 2.6em; max-height: 6em; overflow-y: auto;
+  /* 2026-12-22(유저 지정) "비고가 스크롤해야 보이는 식 말고 그냥 다 보이고, 칸을 누르면
+     편집 가능하게" — 직전엔 textarea가 늘 편집모드라 max-height(6em) 넘는 메모는 칸 안에서
+     세로 스크롤돼야 전체를 볼 수 있었음(UI목업 승인, https://claude.ai/artifact/FM2BYa1vNX41cDCnEz5NJa).
+     기본 상태를 읽기전용 평문(.note-view)으로 바꿔서 높이 제한/스크롤 없이 줄바꿈 그대로 전체
+     노출(길면 행이 그만큼 늘어남), 클릭하면 textarea(.note-edit)로 전환해서 그 자리에서 입력,
+     blur되면 저장 후 다시 평문으로 복귀. */
+  .note-view {
+    font-size: 12px; line-height: 1.5; color: var(--ink-muted); padding: 3px 4px; border-radius: 5px;
+    border: 1px solid transparent; white-space: pre-wrap; word-break: break-word; cursor: text; min-height: 1.8em;
   }
-  .note-text:hover, .note-text:focus { border-color: var(--border); background: var(--surface-raised); }
-  .note-text.checked { color: var(--ink); }
+  .note-view:hover { border-color: var(--border); background: var(--surface-raised); }
+  .note-view.checked { color: var(--ink); }
+  .note-view.empty { color: var(--ink-faint); font-style: italic; }
+  .note-edit {
+    display: none; width: 100%; border: 1px solid var(--accent); background: var(--surface-raised); color: var(--ink);
+    font-size: 12px; font-family: inherit; padding: 3px 4px; border-radius: 5px; line-height: 1.5; resize: none; overflow: hidden;
+  }
+  .note-edit:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .note-cell.editing .note-view { display: none; }
+  .note-cell.editing .note-edit { display: block; }
 
   /* 등록일 — 2026-12-14(유저 지정) "수정인이 확인하기 좋게" → 절대날짜는 항상 보이게
      상시 노출(꺼지지 않음), "새로 생긴 거 빠르게 알아채기"는 NEW뱃지(마지막 방문 이후
@@ -917,9 +926,7 @@
       <td class="check-cell">
         ${hasNoteText(r) ? `<input type="checkbox" ${r.noteReviewed ? "checked" : ""} onchange="toggleNoteReviewed('${jsKey(r.key)}')">` : '<span class="en-empty">—</span>'}
       </td>
-      <td class="note-cell">
-        <textarea class="note-text ${r.noteChecked ? "checked" : ""}" placeholder="검토 메모…" onchange="editNote('${jsKey(r.key)}', this.value)">${escapeHtml(r.note)}</textarea>
-      </td>
+      <td>${noteCell(r)}</td>
       <td class="date-cell">${formatDate(r.createdAt)}${isNew(r) ? '<span class="new-badge">NEW</span>' : ""}</td>
     </tr>`;
   }
@@ -1049,10 +1056,47 @@
     if (ok) row.noteReviewed = next;
     render();
   }
-  async function editNote(key, val) {
+  // 비고 칸 — 기본은 읽기전용 평문(noteCell), 클릭하면 textarea로 전환해서 편집(startNoteEdit),
+  // blur되면 저장(finishNoteEdit). DOM id는 key에 특수문자가 섞여있어도 안전하게
+  // encodeURIComponent로 생성(noteDomId) — jsKey는 onclick 안에 들어가는 JS 문자열 리터럴
+  // 이스케이프용이라 용도가 다름. 2026-12-22(유저 요청) "스크롤 말고 다 보이게+클릭편집".
+  function noteDomId(key) { return "note-" + encodeURIComponent(key); }
+
+  function noteCell(r) {
+    const id = noteDomId(r.key);
+    const empty = !hasNoteText(r);
+    return `<div class="note-cell" id="cell-${id}">
+        <div class="note-view ${r.noteChecked ? "checked" : ""} ${empty ? "empty" : ""}" onclick="startNoteEdit('${jsKey(r.key)}')">${empty ? "검토 메모…" : escapeHtml(r.note)}</div>
+        <textarea class="note-edit" id="edit-${id}" oninput="autoGrowNote(this)" onblur="finishNoteEdit('${jsKey(r.key)}')" placeholder="검토 메모…">${escapeHtml(r.note)}</textarea>
+      </div>`;
+  }
+
+  function autoGrowNote(el) {
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }
+
+  function startNoteEdit(key) {
+    const id = noteDomId(key);
+    const cell = document.getElementById("cell-" + id);
+    const ta = document.getElementById("edit-" + id);
+    if (!cell || !ta) return;
+    cell.classList.add("editing");
+    autoGrowNote(ta);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  async function finishNoteEdit(key) {
+    const id = noteDomId(key);
+    const ta = document.getElementById("edit-" + id);
     const row = rows.find(r => r.key === key);
+    if (!row || !ta) return;
+    const val = ta.value;
+    if (val === row.note) { render(); return; } // 변경 없으면 저장 호출 없이 평문으로만 복귀
     const ok = await patchRow(key, { note: val });
     if (ok) row.note = val;
+    render();
   }
 
   function render() { renderSummary(); renderChips(); renderNoteContentChips(); renderNoteChips(); renderNoteReviewedChips(); renderTable(); }
