@@ -202,6 +202,29 @@
   .badge.approved { background: var(--accent-soft); color: var(--accent-ink); }
   .badge.applied { background: var(--good-soft); color: var(--good); }
 
+  /* 상태 직접 선택 — 2026-12-22(유저 요청) "상태 부분 내가 선택할 수 있게 해줘". 기존엔
+     상태가 제안 입력/취소의 부수효과로만 바뀌었고(briefed/approved/applied는 콘솔에서 아예
+     설정 불가, Claude 세션이 SQL로만 바꿔옴) 직접 선택하는 UI가 없었음. 뱃지와 똑같은 pill
+     모양/색을 그대로 쓰고 거기에 네이티브 select만 얹어서(appearance:none + 화살표만 추가)
+     시각적으로는 기존 뱃지와 동일하게 보이도록 함. */
+  .status-select-wrap { position: relative; display: inline-block; color: inherit; }
+  select.status-select {
+    appearance: none; -webkit-appearance: none; border: 1px solid transparent; cursor: pointer;
+    border-radius: 999px; padding: 4px 26px 4px 10px; font-size: 11.5px; font-weight: 700;
+    font-family: inherit; white-space: nowrap;
+  }
+  select.status-select:hover { border-color: currentColor; }
+  select.status-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  select.status-select.none { background: var(--neutral-soft); color: var(--neutral); }
+  select.status-select.pending { background: var(--warn-soft); color: var(--warn); }
+  select.status-select.briefed { background: var(--info-soft); color: var(--info); }
+  select.status-select.approved { background: var(--accent-soft); color: var(--accent-ink); }
+  select.status-select.applied { background: var(--good-soft); color: var(--good); }
+  .status-select-wrap::after {
+    content: "▾"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font-size: 10px; pointer-events: none; color: currentColor; opacity: .75;
+  }
+
   /* 적용완료 행에서 "실제 값 vs 제안"이 같은지 — 2026-12-15(유저 요청) */
   .match-badge { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
   .match-badge.match-ok { background: var(--good-soft); color: var(--good); }
@@ -368,6 +391,7 @@
     approved: { label: "승인됨",       cls: "approved" },
     applied:  { label: "적용완료",     cls: "applied" },
   };
+  const STATUS_ORDER = ["none", "pending", "briefed", "approved", "applied"];
 
   let rows = [];
   let session = null; // { access_token, refresh_token, user, expires_at }
@@ -828,11 +852,31 @@
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
   }
 
+  // 상태를 직접 선택하는 드롭다운 — 2026-12-22(유저 요청). 뱃지(STATUS_META.cls)와 똑같은
+  // pill 모양/색을 그대로 쓰고 네이티브 select만 얹음. 바뀌는 즉시 patchRow로 저장(실패 시
+  // alert 뜨고 select는 DB에 남아있는 기존 값으로 되돌아감 — onStatusChange 참고).
+  function statusCell(r) {
+    const options = STATUS_ORDER.map(s =>
+      `<option value="${s}" ${s === r.status ? "selected" : ""}>${STATUS_META[s].label}</option>`
+    ).join("");
+    return `<div class="status-select-wrap">
+        <select class="status-select ${STATUS_META[r.status] ? r.status : "none"}"
+                onchange="onStatusChange('${jsKey(r.key)}', this)">${options}</select>
+      </div>`;
+  }
+
+  async function onStatusChange(key, selectEl) {
+    const row = rows.find(r => r.key === key);
+    if (!row) return;
+    const ok = await patchRow(key, { status: selectEl.value });
+    if (ok) row.status = selectEl.value;
+    render(); // 실패해도 render() — row.status가 안 바뀌었으니 select도 기존 값으로 되돌아감
+  }
+
   // 행 하나를 <tr>로 렌더링 — 그룹핑 여부와 무관하게 100% 동일한 로직(제안입력/체크/비고/
   // 등록일 등 기능은 그룹 안이든 밖이든 그대로). screenTagOverride/extraTrClass는 객관식
   // 그룹핑 모드에서만 쓰임(키 대신 Q/A1/A2/FMT 라벨 표시 + 들여쓰기 스코프용 클래스).
   function renderRowHtml(r, screenTagOverride, extraTrClass) {
-    const meta = STATUS_META[r.status] || STATUS_META.none;
     const isEditing = editingKey === r.key;
     let proposedCell;
     if (isEditing) {
@@ -866,7 +910,7 @@
       <td class="ko-cell">${escapeHtml(r.ko) || '<span class="en-empty">—</span>'}</td>
       <td class="en-cell"><div class="en-current">${escapeHtml(r.currentEn) || '<span class="en-empty">(빈 값)</span>'}</div>${matchBadge}</td>
       <td class="en-cell">${proposedCell}</td>
-      <td><span class="badge ${meta.cls}"><span class="dot"></span>${meta.label}</span></td>
+      <td>${statusCell(r)}</td>
       <td class="check-cell">
         <input type="checkbox" ${r.noteChecked ? "checked" : ""} onchange="toggleNote('${jsKey(r.key)}')">
       </td>
