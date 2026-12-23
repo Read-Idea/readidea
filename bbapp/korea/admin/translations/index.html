@@ -225,6 +225,33 @@
     font-size: 10px; pointer-events: none; color: currentColor; opacity: .75;
   }
 
+  /* "지금 몇 번 세션이 진행 중인지" 칼럼 — 2026-12-23(유저 요청). 비고/등록일 사이 폭을
+     적게 차지해야 해서(유저 지정 "너무 폭을 많이 차지한다") 이름 없이 숫자만 표시. */
+  .session-cell { min-width: 44px; text-align: center; }
+  .session-select-wrap { position: relative; display: inline-block; color: inherit; }
+  select.session-select {
+    appearance: none; -webkit-appearance: none; border: 1px solid transparent; cursor: pointer;
+    border-radius: 999px; padding: 4px 18px 4px 8px; font-size: 11.5px; font-weight: 700;
+    font-family: inherit; text-align: center; min-width: 38px;
+  }
+  select.session-select:hover { border-color: currentColor; }
+  select.session-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  select.session-select.s-none { background: var(--neutral-soft); color: var(--neutral); }
+  select.session-select.s-1 { background: var(--info-soft); color: var(--info); }
+  select.session-select.s-2 { background: var(--good-soft); color: var(--good); }
+  select.session-select.s-3 { background: var(--warn-soft); color: var(--warn); }
+  select.session-select.s-4 { background: var(--accent-soft); color: var(--accent-ink); }
+  select.session-select.s-5 { background: var(--danger-soft); color: var(--danger); }
+  select.session-select.s-6 { background: #fbe6f7; color: #c23fae; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) select.session-select.s-6 { background: #3a1f36; color: #e58bd7; }
+  }
+  :root[data-theme="dark"] select.session-select.s-6 { background: #3a1f36; color: #e58bd7; }
+  .session-select-wrap::after {
+    content: "▾"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    font-size: 9px; pointer-events: none; color: currentColor; opacity: .75;
+  }
+
   /* 적용완료 행에서 "실제 값 vs 제안"이 같은지 — 2026-12-15(유저 요청) */
   .match-badge { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
   .match-badge.match-ok { background: var(--good-soft); color: var(--good); }
@@ -382,8 +409,9 @@
             <th style="width:8%">상태</th>
             <th style="width:6%">체크<br><span style="font-weight:500;text-transform:none;">(번역자)</span></th>
             <th style="width:6%">확인<br><span style="font-weight:500;text-transform:none;">(관리자)</span></th>
-            <th style="width:12%">비고</th>
-            <th style="width:10%">등록일</th>
+            <th style="width:11%">비고</th>
+            <th style="width:5%">세션</th>
+            <th style="width:9%">등록일</th>
           </tr>
         </thead>
         <tbody id="tableBody"></tbody>
@@ -700,6 +728,7 @@
         key: r.key, screen: r.screen, ko: r.korean, currentEn: r.current_en,
         proposedEn: r.proposed_en || "", status: r.status, note: r.note || "", noteChecked: r.note_checked,
         noteReviewed: r.note_reviewed,
+        sessionNum: r.session_num,
         createdAt: r.created_at || null,
       }));
       // 기본 정렬: 최신 등록순 — "새로 생긴 거 빠르게 알아채기"가 목적이라 항상 위로 몰아줌
@@ -911,6 +940,30 @@
     render(); // 실패해도 render() — row.status가 안 바뀌었으니 select도 기존 값으로 되돌아감
   }
 
+  // "지금 이 행을 몇 번 세션(쓰든거1~6)이 진행 중인지" 표시용 — 2026-12-23(유저 요청).
+  // 서버 게임 로직과는 무관한 순수 작업 조율 메타데이터라, 폭을 적게 차지하도록 숫자만
+  // 보여준다(이름 병기 안 함, 유저 지정). status-select와 똑같은 pill+select 패턴.
+  function sessionCell(r) {
+    const current = r.sessionNum == null ? "" : String(r.sessionNum);
+    const options = ['<option value="">-</option>']
+      .concat([1, 2, 3, 4, 5, 6].map(n =>
+        `<option value="${n}" ${String(n) === current ? "selected" : ""}>${n}</option>`
+      )).join("");
+    return `<div class="session-select-wrap">
+        <select class="session-select ${current ? "s-" + current : "s-none"}"
+                onchange="onSessionChange('${jsKey(r.key)}', this)">${options}</select>
+      </div>`;
+  }
+
+  async function onSessionChange(key, selectEl) {
+    const row = rows.find(r => r.key === key);
+    if (!row) return;
+    const value = selectEl.value === "" ? null : Number(selectEl.value);
+    const ok = await patchRow(key, { session_num: value });
+    if (ok) row.sessionNum = value;
+    render(); // 실패해도 render() — row.sessionNum이 안 바뀌었으니 select도 기존 값으로 되돌아감
+  }
+
   // 행 하나를 <tr>로 렌더링 — 그룹핑 여부와 무관하게 100% 동일한 로직(제안입력/체크/비고/
   // 등록일 등 기능은 그룹 안이든 밖이든 그대로). screenTagOverride/extraTrClass는 객관식
   // 그룹핑 모드에서만 쓰임(키 대신 Q/A1/A2/FMT 라벨 표시 + 들여쓰기 스코프용 클래스).
@@ -956,6 +1009,7 @@
         ${hasNoteText(r) ? `<input type="checkbox" ${r.noteReviewed ? "checked" : ""} onchange="toggleNoteReviewed('${jsKey(r.key)}')">` : '<span class="en-empty">—</span>'}
       </td>
       <td>${noteCell(r)}</td>
+      <td class="session-cell">${sessionCell(r)}</td>
       <td class="date-cell">${formatDate(r.createdAt)}${isNew(r) ? '<span class="new-badge">NEW</span>' : ""}</td>
     </tr>`;
   }
@@ -970,7 +1024,7 @@
     let lastIdx = null;
     withMeta.forEach(({ r, m }) => {
       if (m.idx !== lastIdx) {
-        html += `<tr class="group-header"><td colspan="9">질문 ${m.idx + 1} / ${totalMcCount}<span class="sub">McQuestions.${m.idx}</span></td></tr>`;
+        html += `<tr class="group-header"><td colspan="10">질문 ${m.idx + 1} / ${totalMcCount}<span class="sub">McQuestions.${m.idx}</span></td></tr>`;
         lastIdx = m.idx;
       }
       html += renderRowHtml(r, mcSuffixLabel(m.suffix), "group-item");
@@ -996,7 +1050,7 @@
     withMeta.forEach(({ r, m }) => {
       if (m.group !== lastGroup || m.idx !== lastIdx) {
         const total = PQ_GROUP_TOTAL[m.group] || 0;
-        html += `<tr class="group-header"><td colspan="9">${PQ_GROUP_LABEL[m.group] || m.group} ${m.idx + 1} / ${total}<span class="sub">PersonalityQuiz.${m.group}.${m.idx}</span></td></tr>`;
+        html += `<tr class="group-header"><td colspan="10">${PQ_GROUP_LABEL[m.group] || m.group} ${m.idx + 1} / ${total}<span class="sub">PersonalityQuiz.${m.group}.${m.idx}</span></td></tr>`;
         lastGroup = m.group; lastIdx = m.idx;
       }
       html += renderRowHtml(r, pqSuffixLabel(m.group, m.suffix), "group-item");
@@ -1029,7 +1083,7 @@
     const tbody = document.getElementById("tableBody");
     if (filtered.length === 0) {
       tbody.className = "";
-      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="empty-state">조건에 맞는 항목이 없어요.</td></tr>`;
       return;
     }
     if (activeScreen === MC_SCREEN_LABEL) {
