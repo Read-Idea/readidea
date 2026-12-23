@@ -169,6 +169,22 @@
   button.small { padding: 5px 10px; font-size: 12px; }
   button:disabled { opacity: .5; cursor: not-allowed; }
 
+  /* 2026-12-23(유저 지정) — 목록만 새로고침(필터 유지). 표가 길어서 헤더 버튼은 스크롤하면
+     안 보이게 되니, 화면 우하단에 항상 고정. */
+  #refreshFab {
+    position: fixed; right: 28px; bottom: 28px; z-index: 50;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--accent); color: #fff; border: none;
+    box-shadow: 0 6px 18px rgba(91,79,224,.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer; line-height: 1;
+  }
+  #refreshFab:hover { background: var(--accent-ink); }
+  #refreshFab:active { transform: scale(0.94); }
+  #refreshFab:disabled { opacity: .6; cursor: not-allowed; }
+  #refreshFab.spinning { animation: refresh-spin 0.7s linear infinite; }
+  @keyframes refresh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
   .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
   .table-scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; min-width: 980px; table-layout: fixed; }
@@ -422,6 +438,10 @@
   <footer class="hint">행에서 "제안 입력"으로 영문을 수정하면 "수정됨(대기)"로 저장돼요. 수정 다 됐으면 Claude에게 채팅으로 "번역 콘솔 브리핑해줘"라고 말해주세요 — 승인 후 실제 게임에 반영돼요. 비고는 승인 흐름과 별개로 언제든 체크/메모 가능해요.</footer>
 </div>
 
+<!-- 2026-12-23(유저 지정) — 목록만 새로고침(필터 유지), 화면 우하단 고정. loadData()는
+     activeScreen/activeStatus 등 필터 변수를 건드리지 않아서 선택이 그대로 유지된다. -->
+<button id="refreshFab" hidden title="목록 새로고침" onclick="refreshList()">⟳</button>
+
 <script>
   // ── Supabase 연결 설정 (anon/publishable key — RLS로 보호되는 공개 키, 클라이언트 노출 안전) ──
   const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
@@ -584,6 +604,7 @@
   function signOut() {
     clearSession();
     document.getElementById("mainApp").hidden = true;
+    document.getElementById("refreshFab").hidden = true;
     document.getElementById("deniedScreen").hidden = true;
     document.getElementById("loginScreen").hidden = false;
   }
@@ -684,7 +705,23 @@
     }
     document.getElementById("loginScreen").hidden = true;
     document.getElementById("mainApp").hidden = false;
+    document.getElementById("refreshFab").hidden = false;
     await loadData();
+  }
+
+  // 2026-12-23(유저 지정) — 우하단 고정 버튼 전용. 필터 변수는 그대로 두고 loadData()만
+  // 다시 돌려서 "선택한 분류가 날아가는" 문제 없이 목록만 새로고침.
+  async function refreshList() {
+    const btn = document.getElementById("refreshFab");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add("spinning");
+    try {
+      await loadData();
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove("spinning");
+    }
   }
 
   // ── 데이터 (Supabase REST / PostgREST) ──
