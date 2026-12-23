@@ -955,13 +955,27 @@
       </div>`;
   }
 
+  // 2026-12-23(유저 제보 "바꿀 때마다 렉") — render()는 요약 타일/칩 6종 전체 순회 +
+  // 보이는 행 전부(최대 ~2,000개) <tr> 재생성이라 바꿀 때마다 부르면 무거움. session_num은
+  // 번역 데이터(korean/current_en/proposed_en/status/note)와 완전히 분리된 조율용 메타데이터
+  // 뿐이라(트리거/뷰/Edge Function 의존 0개, migration_170 안전성 확인 참고) 다른 칼럼처럼
+  // render() 전체를 다시 돌릴 필요가 없음 — 이 select 하나만 낙관적으로 즉시 갱신하고, 저장
+  // 요청은 이어서 보낸다. 실패하면(네트워크 끊김 등) 저장 전 값/색으로 되돌리기만 하고
+  // (patchRow가 이미 alert로 실패를 알림, 여기서 중복 alert 안 함) 전체 테이블은 안 건드림.
   async function onSessionChange(key, selectEl) {
     const row = rows.find(r => r.key === key);
     if (!row) return;
-    const value = selectEl.value === "" ? null : Number(selectEl.value);
-    const ok = await patchRow(key, { session_num: value });
-    if (ok) row.sessionNum = value;
-    render(); // 실패해도 render() — row.sessionNum이 안 바뀌었으니 select도 기존 값으로 되돌아감
+    const prevValue = row.sessionNum == null ? "" : String(row.sessionNum);
+    const prevClass = "session-select " + (prevValue ? "s-" + prevValue : "s-none");
+    const nextValue = selectEl.value;
+    selectEl.className = "session-select " + (nextValue ? "s-" + nextValue : "s-none");
+    row.sessionNum = nextValue === "" ? null : Number(nextValue);
+    const ok = await patchRow(key, { session_num: row.sessionNum });
+    if (!ok) {
+      row.sessionNum = prevValue === "" ? null : Number(prevValue);
+      selectEl.value = prevValue;
+      selectEl.className = prevClass;
+    }
   }
 
   // 행 하나를 <tr>로 렌더링 — 그룹핑 여부와 무관하게 100% 동일한 로직(제안입력/체크/비고/
