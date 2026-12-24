@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>선물 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Work+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f4f8; --surface: #ffffff; --surface-raised: #ffffff;
+    --border: #e1e3eb; --border-soft: #ebedf3;
+    --ink: #1c1f2a; --ink-muted: #5b6072; --ink-faint: #90949f;
+    --accent: #5b4fe0; --accent-ink: #4238b8; --accent-soft: #ece9fc;
+    --good: #16845e; --good-soft: #dcf3e9;
+    --warn: #a5690c; --warn-soft: #fbead1;
+    --info: #2057a6; --info-soft: #e1edfb;
+    --neutral: #5b6072; --neutral-soft: #ebedf3;
+    --danger: #b3261e; --danger-soft: #fbe6e4;
+    --shadow: 0 1px 2px rgba(20,22,34,0.06), 0 8px 24px rgba(20,22,34,0.05);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171f; --surface: #1c1f29; --surface-raised: #232734; --border: #30343f;
+      --border-soft: #292d38; --ink: #eceef4; --ink-muted: #a3a8b8; --ink-faint: #70758a;
+      --accent: #8d84f5; --accent-ink: #cfc9ff; --accent-soft: #2a2654; --good: #4fcf9d;
+      --good-soft: #163428; --warn: #e3ab52; --warn-soft: #3a2c13; --info: #6fa8e8;
+      --info-soft: #152a40; --neutral: #a3a8b8; --neutral-soft: #262a35;
+      --danger: #f08b85; --danger-soft: #3a1f1d;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171f; --surface: #1c1f29; --surface-raised: #232734; --border: #30343f;
+    --border-soft: #292d38; --ink: #eceef4; --ink-muted: #a3a8b8; --ink-faint: #70758a;
+    --accent: #8d84f5; --accent-ink: #cfc9ff; --accent-soft: #2a2654; --good: #4fcf9d;
+    --good-soft: #163428; --warn: #e3ab52; --warn-soft: #3a2c13; --info: #6fa8e8;
+    --info-soft: #152a40; --neutral: #a3a8b8; --neutral-soft: #262a35;
+    --danger: #f08b85; --danger-soft: #3a1f1d;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Work Sans", -apple-system, "Noto Sans KR", sans-serif;
+    padding: 24px 16px 64px;
+    display: flex; flex-direction: column; gap: 20px; min-height: 100%;
+  }
+  h1, h2, h3 { font-family: "Sora", "Work Sans", sans-serif; text-wrap: balance; margin: 0; }
+  .wrap { width: 100%; max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  [hidden] { display: none !important; }
+
+  /* 로그인 게이트 — 번역/질문 콘솔과 동일 패턴 */
+  .login-screen { max-width: 380px; margin: 10vh auto; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+  .login-card h1 { font-size: 19px; }
+  .login-card p { margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.5; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+  .field input {
+    border: 1px solid var(--border); background: var(--surface-raised); color: var(--ink);
+    border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit;
+  }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .login-msg { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
+  .login-msg.error { background: var(--danger-soft); color: var(--danger); }
+  .login-msg.info { background: var(--info-soft); color: var(--info); }
+  .access-denied { text-align: center; }
+  .access-denied .big { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .login-divider { text-align: center; font-size: 11.5px; color: var(--ink-faint); position: relative; margin: 2px 0; }
+
+  header.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  header.page-head h1 { font-size: 22px; }
+  header.page-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13px; }
+  a.btn-link {
+    font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    padding: 8px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  a.btn-link:hover { border-color: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; border: none; color: var(--accent); padding: 6px 8px; font: inherit; font-weight: 600; cursor: pointer; }
+
+  .safety-note {
+    display: flex; gap: 10px; align-items: flex-start; background: var(--info-soft); color: var(--info);
+    border: 1px solid color-mix(in srgb, var(--info) 35%, transparent); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55;
+  }
+  .safety-note b { color: inherit; }
+  .safety-note .ic { font-size: 16px; line-height: 1; margin-top: 1px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .card .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border-soft); gap: 10px; flex-wrap: wrap; }
+  .card .card-head h2 { font-size: 15px; }
+  .card .card-head .count { font-size: 12px; color: var(--ink-faint); font-weight: 500; }
+  .card .card-body-pad { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  input[type="search"], input[type="text"], input[type="number"], textarea, select {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px; font-family: inherit; width: 100%;
+  }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .mode-toggle { display: flex; gap: 6px; }
+  .mode-toggle button {
+    appearance: none; border: 1px solid var(--border); background: var(--surface-raised); color: var(--ink-muted);
+    font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .mode-toggle button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+
+  .pick-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pick-chip {
+    display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 12px 6px 6px; font-size: 12.5px; cursor: pointer;
+  }
+  .pick-chip .avatar { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+  .pick-chip.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+  .pick-chip .sub { color: var(--ink-faint); font-size: 11px; }
+
+  .recipient-confirmed {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 600;
+  }
+  .recipient-confirmed button { background: var(--surface); border: 1px solid var(--border); color: var(--ink-muted); border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 620px) { .two-col { grid-template-columns: 1fr; } }
+  .field-row { display: flex; flex-direction: column; gap: 4px; }
+  .field-row label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+
+  .currency-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .currency-row .field-row { flex: 1; min-width: 140px; }
+  .currency-radio { display: flex; gap: 8px; }
+  .currency-radio label {
+    display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; font-size: 13px; cursor: pointer; flex: 1; justify-content: center; font-weight: 600; color: var(--ink-muted);
+  }
+  .currency-radio input { width: auto; accent-color: var(--accent); }
+  .currency-radio label.checked { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+
+  /* ── 미리보기: #WelcomeGiftPopup 실제 USS 값(Assets/UI/Styles/Global.uss) 비율 그대로 축소
+     재현 — 흰 카드/검정 2px 테두리/radius24, 제목48/본문32 검정, 버튼은 시안(0,230,238) 바탕에
+     검정 테두리+검정 바닥그림자 10px 오프셋. 실제 게임 폰트(한글 폴백 체인)는 USS에 직접 박혀
+     있지 않아 여기서는 안 씀 — 색/비율만 정확히 맞춤. */
+  .preview-screen { background: #4a4e5c; border-radius: 12px; padding: 28px 18px; display: flex; justify-content: center; }
+  .preview-toggle { display: flex; gap: 6px; }
+  .preview-card {
+    background: #fff; border: 2px solid #000; border-radius: 18px; padding: 26px 34px;
+    display: flex; flex-direction: column; align-items: center; max-width: 320px; width: 100%;
+  }
+  .preview-title { font-size: 20px; font-weight: 800; color: #000; text-align: center; margin-bottom: 18px; line-height: 1.3; }
+  .preview-msg { font-size: 14px; color: #000; text-align: center; margin-bottom: 18px; line-height: 1.4; }
+  .preview-btn-outer { position: relative; }
+  .preview-btn-bottom { height: 42px; border-radius: 21px; background: #000; position: absolute; inset: 5px 0 0 0; z-index: 0; }
+  .preview-btn {
+    position: relative; z-index: 1; height: 42px; margin-top: -5px; padding: 0 26px; background: #00e6ee;
+    border: 2px solid #000; border-radius: 21px; color: #000; font-size: 16px; font-weight: 800;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+
+  .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; flex-wrap: wrap; }
+  .btn { appearance: none; border: none; font: inherit; font-size: 13px; font-weight: 700; padding: 10px 18px; border-radius: 8px; cursor: pointer; }
+  .btn.ghost { background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+  table.gift-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.gift-table th, table.gift-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  table.gift-table th { color: var(--ink-faint); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+  table.gift-table .ov { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; letter-spacing: 0.2px; white-space: nowrap; }
+  .badge.pending { background: var(--warn-soft); color: var(--warn); }
+  .badge.completed { background: var(--good-soft); color: var(--good); }
+
+  .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 24px 10px; }
+</style>
+</head>
+<body>
+
+<!-- 로그인 게이트 -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card" id="loginCardStep1">
+    <h1>선물 관리</h1>
+    <p>관리자 이메일과 비밀번호로 로그인하세요. (번역 리뷰 콘솔과 같은 계정)</p>
+    <div class="field">
+      <label for="loginEmail">이메일</label>
+      <input type="email" id="loginEmail" placeholder="admin@example.com" autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="loginPassword">비밀번호</label>
+      <input type="password" id="loginPassword" autocomplete="current-password">
+    </div>
+    <div class="login-msg" id="loginMsg1" hidden></div>
+    <button class="btn primary" id="loginBtn" onclick="login()">로그인</button>
+    <div class="login-divider">또는</div>
+    <button class="btn ghost" id="googleLoginBtn" onclick="signInWithGoogle()">Google로 로그인</button>
+  </div>
+</div>
+
+<!-- 권한 없음 -->
+<div class="login-screen" id="deniedScreen" hidden>
+  <div class="login-card access-denied">
+    <div class="big">이 계정은 관리자 권한이 없어요.</div>
+    <p>선물 관리는 지정된 관리자 계정으로만 접근할 수 있어요.</p>
+    <button class="btn ghost" onclick="signOut()">로그아웃</button>
+  </div>
+</div>
+
+<!-- 메인 -->
+<div class="wrap" id="mainApp" hidden>
+  <header class="page-head">
+    <div>
+      <h1>선물 관리</h1>
+      <p>Phase 1 — 재화(잎/블루베리)만 가능. 받는 사람 1명 + 소속 공간을 함께 고정해서 보냅니다.</p>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <a class="btn-link" href="https://www.readidea.co.kr/bbapp/korea/admin/translations/" target="_blank" rel="noopener">🌐 번역 리뷰 콘솔</a>
+      <button class="ghost" onclick="signOut()">로그아웃</button>
+    </div>
+  </header>
+
+  <div class="login-msg error" id="globalError" hidden></div>
+
+  <div class="safety-note"><span class="ic">ℹ️</span><div><b>받는 사람 = 닉네임 + 소속 공간 조합으로 고정됩니다.</b> 잎/블루베리는 개인이 아니라 가족 공간 공동자산이라, 유저가 여러 공간에 속해 있어도 "어느 공간에 넣을지"가 보낼 때 같이 확정돼요. 받는 사람이 그 공간을 나간 뒤에 받기를 누르면 수령 처리는 되지만 재화는 지급되지 않아요(드문 엣지케이스).</div></div>
+
+  <div class="card">
+    <div class="card-head"><h2>1. 받는 사람 찾기</h2></div>
+    <div class="card-body-pad">
+      <div class="mode-toggle">
+        <button class="active" id="modeUserBtn" onclick="setPickMode('user')">유저로 찾기</button>
+        <button id="modeSpaceBtn" onclick="setPickMode('space')">공간으로 찾기</button>
+      </div>
+
+      <div id="recipientConfirmed" class="recipient-confirmed" hidden></div>
+
+      <div id="pickSearchArea">
+        <input type="search" id="pickSearchInput" placeholder="닉네임으로 검색 (2글자 이상)" oninput="pickSearchDebounced()">
+        <div class="pick-row" id="pickResultsRow" style="margin-top:10px;"></div>
+
+        <div id="pickSubRow" hidden style="margin-top:14px;">
+          <div class="field-row" style="margin-bottom:8px;"><label id="pickSubLabel"></label></div>
+          <div class="pick-row" id="pickSubResultsRow"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="contentCard" style="opacity:0.5; pointer-events:none;">
+    <div class="card-head"><h2>2. 선물 내용</h2></div>
+    <div class="card-body-pad">
+      <div class="two-col">
+        <div class="field-row"><label>제목(한국어)</label><textarea rows="2" id="giftTitleKo" placeholder="예: 생일 축하 선물" oninput="renderPreview()"></textarea></div>
+        <div class="field-row"><label>제목(English)</label><textarea rows="2" id="giftTitleEn" placeholder="e.g. Happy Birthday Gift" oninput="renderPreview()"></textarea></div>
+      </div>
+      <div class="two-col">
+        <div class="field-row"><label>본문(한국어)</label><textarea rows="2" id="giftBodyKo" placeholder="예: 생일 축하해요! 작은 선물을 준비했어요." oninput="renderPreview()"></textarea></div>
+        <div class="field-row"><label>본문(English)</label><textarea rows="2" id="giftBodyEn" placeholder="e.g. Happy birthday! Here's a little something." oninput="renderPreview()"></textarea></div>
+      </div>
+      <div class="currency-row">
+        <div class="field-row">
+          <label>재화 종류</label>
+          <div class="currency-radio">
+            <label id="curLeafLabel" class="checked"><input type="radio" name="curType" value="Leaf" checked onchange="onCurrencyTypeChange()">🌿 잎</label>
+            <label id="curBerryLabel"><input type="radio" name="curType" value="Blueberry" onchange="onCurrencyTypeChange()">🫐 블루베리</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>수량</label>
+          <input type="number" id="giftAmount" min="1" step="1" value="100" oninput="renderPreview()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="previewCard" style="opacity:0.5; pointer-events:none;">
+    <div class="card-head">
+      <h2>3. 미리보기</h2>
+      <div class="preview-toggle">
+        <button id="previewKoBtn" onclick="setPreviewLang('ko')" style="border-radius:999px; border:1px solid var(--border); background:var(--accent-soft); color:var(--accent-ink); font-size:11.5px; font-weight:700; padding:4px 10px; cursor:pointer;">한국어</button>
+        <button id="previewEnBtn" onclick="setPreviewLang('en')" style="border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--ink-muted); font-size:11.5px; font-weight:700; padding:4px 10px; cursor:pointer;">English</button>
+      </div>
+    </div>
+    <div class="card-body-pad">
+      <div class="preview-screen">
+        <div class="preview-card">
+          <div class="preview-title" id="previewTitle">제목</div>
+          <div class="preview-msg" id="previewMsg">본문</div>
+          <div class="preview-btn-outer">
+            <div class="preview-btn-bottom"></div>
+            <div class="preview-btn" id="previewBtn">🌿 100 받기</div>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" onclick="resetForm()">초기화</button>
+        <button class="btn primary" id="sendGiftBtn" onclick="sendGift()" disabled>선물 보내기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>최근 보낸 선물</h2><span class="count" id="historyCount"></span></div>
+    <div class="card-body-pad" style="overflow-x:auto;">
+      <table class="gift-table" id="historyTable">
+        <thead><tr><th>받는 사람</th><th>공간</th><th>제목</th><th>재화</th><th>상태</th><th>보낸 날짜</th></tr></thead>
+        <tbody id="historyBody"><tr><td colspan="6" class="empty-state">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Supabase 연결 설정 (anon/publishable key — RLS로 보호되는 공개 키, 클라이언트 노출 안전) ──
+  const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_CWiW055lJpXG_Z_-oHPLTg_2c4F_SdE";
+  // migration_222의 admin_gifts_all_admin/profiles_select_admin/space_members_select_admin과
+  // 같은 2-관리자 목록(migration_083에서 추가된 두 번째 관리자 포함).
+  const ADMIN_UUIDS = ["69c51722-896d-42eb-98ac-a26d60bac298", "063ed3eb-2ec4-4757-982d-480cbcc9cb2d"];
+  const SESSION_KEY = "bb_translation_console_session";
+
+  let session = null;
+  let pickMode = "user"; // 'user' | 'space'
+  let pickResults = [];     // 1단계 검색 결과(유저 or 공간)
+  let pickPrimarySelected = null; // 1단계에서 고른 것 { id, name } (유저모드=유저, 공간모드=공간)
+  let pickSubResults = [];  // 2단계 결과(유저모드=그 유저의 공간들, 공간모드=그 공간의 멤버들)
+  let recipient = null; // { userId, nickname, spaceId, spaceName }
+  let previewLang = "ko";
+  let historyRows = [];
+
+  function escapeHtml(s) {
+    return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+  }
+  function showGlobalError(msg) {
+    const el = document.getElementById("globalError");
+    if (!msg) { el.hidden = true; return; }
+    el.textContent = msg; el.hidden = false;
+  }
+
+  // ── Auth (번역/질문 콘솔과 동일 패턴: 이메일/비밀번호 + Google OAuth PKCE + 세션 자동갱신) ──
+  function getSession() {
+    try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function setSession(s) {
+    session = s;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function clearSession() {
+    session = null;
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  function showMsg(id, text, kind) {
+    const el = document.getElementById(id);
+    el.textContent = text; el.className = "login-msg " + kind; el.hidden = false;
+  }
+
+  async function login() {
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+    if (!email || !password) { showMsg("loginMsg1", "이메일과 비밀번호를 입력해주세요.", "error"); return; }
+    const btn = document.getElementById("loginBtn");
+    btn.disabled = true;
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        showMsg("loginMsg1", "로그인 실패: " + (data.msg || data.error_description || "이메일 또는 비밀번호를 확인해주세요."), "error");
+        btn.disabled = false;
+        return;
+      }
+      setSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user, expires_at: Date.now() + (data.expires_in || 3600) * 1000 });
+      await afterLogin();
+    } catch (e) {
+      showMsg("loginMsg1", "네트워크 오류: " + e.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  function signOut() {
+    clearSession();
+    document.getElementById("mainApp").hidden = true;
+    document.getElementById("deniedScreen").hidden = true;
+    document.getElementById("loginScreen").hidden = false;
+  }
+
+  const OAUTH_VERIFIER_KEY = "bb_translation_console_oauth_verifier";
+  function base64UrlEncode(bytes) {
+    let str = btoa(String.fromCharCode(...bytes));
+    return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function randomVerifier() {
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    return base64UrlEncode(arr);
+  }
+  async function sha256Base64Url(input) {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+    return base64UrlEncode(new Uint8Array(hash));
+  }
+  async function signInWithGoogle() {
+    const verifier = randomVerifier();
+    localStorage.setItem(OAUTH_VERIFIER_KEY, verifier);
+    const challenge = await sha256Base64Url(verifier);
+    const redirectTo = window.location.origin + window.location.pathname;
+    window.location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google"
+      + "&redirect_to=" + encodeURIComponent(redirectTo)
+      + "&code_challenge=" + encodeURIComponent(challenge)
+      + "&code_challenge_method=s256";
+  }
+  async function handleOAuthCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const error = params.get("error_description") || params.get("error");
+    if (!code && !error) return false;
+    history.replaceState({}, document.title, window.location.pathname);
+    if (error) { showMsg("loginMsg1", "구글 로그인 실패: " + error, "error"); return true; }
+    const verifier = localStorage.getItem(OAUTH_VERIFIER_KEY);
+    localStorage.removeItem(OAUTH_VERIFIER_KEY);
+    if (!verifier) { showMsg("loginMsg1", "로그인 세션이 만료됐어요. 다시 시도해주세요.", "error"); return true; }
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=pkce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        showMsg("loginMsg1", "구글 로그인 실패: " + (data.msg || data.error_description || res.status), "error");
+        return true;
+      }
+      setSession({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user, expires_at: Date.now() + (data.expires_in || 3600) * 1000 });
+      await afterLogin();
+    } catch (e) {
+      showMsg("loginMsg1", "네트워크 오류: " + e.message, "error");
+    }
+    return true;
+  }
+  async function refreshSession() {
+    if (!session || !session.refresh_token) return false;
+    try {
+      const res = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) return false;
+      setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || session.refresh_token,
+        user: data.user || session.user,
+        expires_at: Date.now() + (data.expires_in || 3600) * 1000,
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  async function ensureFreshSession() {
+    if (!session) return false;
+    if (session.expires_at && Date.now() < session.expires_at - 60000) return true;
+    const ok = await refreshSession();
+    if (!ok) { signOut(); return false; }
+    return true;
+  }
+  async function afterLogin() {
+    if (!session || !session.user || !ADMIN_UUIDS.includes(session.user.id)) {
+      document.getElementById("loginScreen").hidden = true;
+      document.getElementById("deniedScreen").hidden = false;
+      return;
+    }
+    document.getElementById("loginScreen").hidden = true;
+    document.getElementById("mainApp").hidden = false;
+    await loadHistory();
+  }
+
+  // ── REST/RPC 공통 헬퍼 ──
+  function restHeaders(extra) {
+    return Object.assign({ apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, extra || {});
+  }
+  async function apiFetch(path, opts) {
+    await ensureFreshSession();
+    const run = () => fetch(SUPABASE_URL + path, Object.assign({}, opts, { headers: restHeaders((opts && opts.headers) || {}) }));
+    let res = await run();
+    if (res.status === 401 && await refreshSession()) res = await run();
+    return res;
+  }
+
+  // ── 1. 받는 사람 찾기 ──
+  function setPickMode(mode) {
+    pickMode = mode;
+    document.getElementById("modeUserBtn").classList.toggle("active", mode === "user");
+    document.getElementById("modeSpaceBtn").classList.toggle("active", mode === "space");
+    document.getElementById("pickSearchInput").value = "";
+    document.getElementById("pickSearchInput").placeholder = mode === "user" ? "닉네임으로 검색 (2글자 이상)" : "공간(가족) 이름으로 검색 (2글자 이상)";
+    pickResults = []; pickSubResults = []; pickPrimarySelected = null;
+    renderPickResults();
+    document.getElementById("pickSubRow").hidden = true;
+  }
+  let pickSearchTimer = null;
+  function pickSearchDebounced() {
+    clearTimeout(pickSearchTimer);
+    pickSearchTimer = setTimeout(pickSearch, 300);
+  }
+  async function pickSearch() {
+    const q = document.getElementById("pickSearchInput").value.trim();
+    if (q.length < 2) { pickResults = []; renderPickResults(); return; }
+    try {
+      const path = pickMode === "user"
+        ? "/rest/v1/profiles?select=id,nickname&nickname=ilike.*" + encodeURIComponent(q) + "*&order=nickname.asc&limit=20"
+        : "/rest/v1/spaces?select=id,name&name=ilike.*" + encodeURIComponent(q) + "*&order=name.asc&limit=20";
+      const res = await apiFetch(path);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      pickResults = await res.json();
+      renderPickResults();
+    } catch (e) { showGlobalError("검색 실패: " + e.message); }
+  }
+  function renderPickResults() {
+    const row = document.getElementById("pickResultsRow");
+    if (pickResults.length === 0) { row.innerHTML = ""; return; }
+    row.innerHTML = pickResults.map(r => {
+      const label = pickMode === "user" ? r.nickname : r.name;
+      const sel = pickPrimarySelected && pickPrimarySelected.id === r.id ? "selected" : "";
+      const initial = (label || "?").slice(0, 1);
+      return `<span class="pick-chip ${sel}" onclick="selectPrimary('${r.id}','${escapeHtml(label).replace(/'/g, "\\'")}')"><span class="avatar">${escapeHtml(initial)}</span>${escapeHtml(label)}</span>`;
+    }).join("");
+  }
+  async function selectPrimary(id, name) {
+    pickPrimarySelected = { id, name };
+    renderPickResults();
+    document.getElementById("pickSubRow").hidden = false;
+    document.getElementById("pickSubLabel").textContent = pickMode === "user"
+      ? name + " 님이 속한 공간 — 하나를 선택하세요"
+      : name + " 공간 멤버 — 받는 사람을 선택하세요";
+    pickSubResults = [];
+    renderPickSubResults();
+    try {
+      if (pickMode === "user") {
+        // space_members.space_id → spaces.id는 실제 FK라 PostgREST 임베딩이 된다.
+        const res = await apiFetch("/rest/v1/space_members?select=space_id,spaces(id,name)&user_id=eq." + id);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const rows = await res.json();
+        pickSubResults = rows.filter(r => r.spaces).map(r => ({ id: r.spaces.id, name: r.spaces.name }));
+      } else {
+        // space_members.user_id는 auth.users를 참조하고 profiles(id)와는 직접 FK가 없어서
+        // PostgREST가 profiles를 임베딩할 수 없다 — user_id만 받아온 뒤 profiles를 따로 조회해
+        // 클라이언트에서 합친다(아래 renderHistory의 nickMap과 같은 패턴).
+        const mRes = await apiFetch("/rest/v1/space_members?select=user_id&space_id=eq." + id);
+        if (!mRes.ok) throw new Error("HTTP " + mRes.status);
+        const memberRows = await mRes.json();
+        const userIds = memberRows.map(r => r.user_id);
+        if (userIds.length === 0) { pickSubResults = []; renderPickSubResults(); return; }
+        const pRes = await apiFetch("/rest/v1/profiles?select=id,nickname&id=in.(" + userIds.join(",") + ")");
+        if (!pRes.ok) throw new Error("HTTP " + pRes.status);
+        const profileRows = await pRes.json();
+        pickSubResults = profileRows.map(p => ({ id: p.id, name: p.nickname }));
+      }
+      renderPickSubResults();
+    } catch (e) { showGlobalError("조회 실패: " + e.message); }
+  }
+  function renderPickSubResults() {
+    const row = document.getElementById("pickSubResultsRow");
+    if (pickSubResults.length === 0) {
+      row.innerHTML = pickPrimarySelected ? `<div class="empty-state" style="padding:4px 0;">${pickMode === "user" ? "속한 공간이 없어요." : "멤버가 없어요."}</div>` : "";
+      return;
+    }
+    row.innerHTML = pickSubResults.map(r => {
+      const initial = (r.name || "?").slice(0, 1);
+      return `<span class="pick-chip" onclick="confirmRecipient('${r.id}','${escapeHtml(r.name).replace(/'/g, "\\'")}')"><span class="avatar">${escapeHtml(initial)}</span>${escapeHtml(r.name)}</span>`;
+    }).join("");
+  }
+  function confirmRecipient(subId, subName) {
+    if (pickMode === "user") {
+      recipient = { userId: pickPrimarySelected.id, nickname: pickPrimarySelected.name, spaceId: subId, spaceName: subName };
+    } else {
+      recipient = { userId: subId, nickname: subName, spaceId: pickPrimarySelected.id, spaceName: pickPrimarySelected.name };
+    }
+    document.getElementById("pickSearchArea").hidden = true;
+    const box = document.getElementById("recipientConfirmed");
+    box.hidden = false;
+    box.innerHTML = `<span>✅ ${escapeHtml(recipient.nickname)} 님 · ${escapeHtml(recipient.spaceName)} 공간으로 보냅니다</span><button onclick="changeRecipient()">변경</button>`;
+    document.getElementById("contentCard").style.opacity = "1";
+    document.getElementById("contentCard").style.pointerEvents = "auto";
+    document.getElementById("previewCard").style.opacity = "1";
+    document.getElementById("previewCard").style.pointerEvents = "auto";
+    updateSendButton();
+    renderPreview();
+  }
+  function changeRecipient() {
+    recipient = null;
+    document.getElementById("recipientConfirmed").hidden = true;
+    document.getElementById("pickSearchArea").hidden = false;
+    document.getElementById("contentCard").style.opacity = "0.5";
+    document.getElementById("contentCard").style.pointerEvents = "none";
+    document.getElementById("previewCard").style.opacity = "0.5";
+    document.getElementById("previewCard").style.pointerEvents = "none";
+    updateSendButton();
+  }
+
+  // ── 2~3. 선물 내용 / 미리보기 ──
+  function onCurrencyTypeChange() {
+    const isLeaf = document.querySelector('input[name="curType"]:checked').value === "Leaf";
+    document.getElementById("curLeafLabel").classList.toggle("checked", isLeaf);
+    document.getElementById("curBerryLabel").classList.toggle("checked", !isLeaf);
+    renderPreview();
+  }
+  function setPreviewLang(lang) {
+    previewLang = lang;
+    document.getElementById("previewKoBtn").style.background = lang === "ko" ? "var(--accent-soft)" : "var(--surface)";
+    document.getElementById("previewKoBtn").style.color = lang === "ko" ? "var(--accent-ink)" : "var(--ink-muted)";
+    document.getElementById("previewEnBtn").style.background = lang === "en" ? "var(--accent-soft)" : "var(--surface)";
+    document.getElementById("previewEnBtn").style.color = lang === "en" ? "var(--accent-ink)" : "var(--ink-muted)";
+    renderPreview();
+  }
+  function renderPreview() {
+    const titleKo = document.getElementById("giftTitleKo").value.trim();
+    const titleEn = document.getElementById("giftTitleEn").value.trim();
+    const bodyKo = document.getElementById("giftBodyKo").value.trim();
+    const bodyEn = document.getElementById("giftBodyEn").value.trim();
+    const isLeaf = document.querySelector('input[name="curType"]:checked').value === "Leaf";
+    const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
+    const icon = isLeaf ? "🌿" : "🫐";
+
+    document.getElementById("previewTitle").textContent = (previewLang === "en" ? titleEn : titleKo) || (previewLang === "en" ? "Title" : "제목");
+    document.getElementById("previewMsg").textContent = (previewLang === "en" ? bodyEn : bodyKo) || (previewLang === "en" ? "Message" : "본문");
+    document.getElementById("previewBtn").textContent = icon + " " + amount + (previewLang === "en" ? " Claim" : " 받기");
+    updateSendButton();
+  }
+  function updateSendButton() {
+    const titleKo = document.getElementById("giftTitleKo").value.trim();
+    const titleEn = document.getElementById("giftTitleEn").value.trim();
+    const bodyKo = document.getElementById("giftBodyKo").value.trim();
+    const bodyEn = document.getElementById("giftBodyEn").value.trim();
+    const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
+    const ok = !!recipient && !!titleKo && !!titleEn && !!bodyKo && !!bodyEn && amount > 0;
+    document.getElementById("sendGiftBtn").disabled = !ok;
+  }
+  function resetForm() {
+    changeRecipient();
+    document.getElementById("giftTitleKo").value = "";
+    document.getElementById("giftTitleEn").value = "";
+    document.getElementById("giftBodyKo").value = "";
+    document.getElementById("giftBodyEn").value = "";
+    document.getElementById("giftAmount").value = "100";
+    document.querySelector('input[name="curType"][value="Leaf"]').checked = true;
+    onCurrencyTypeChange();
+  }
+  async function sendGift() {
+    if (!recipient) return;
+    const payload = {
+      recipient_id: recipient.userId,
+      space_id: recipient.spaceId,
+      created_by: session.user.id,
+      title_ko: document.getElementById("giftTitleKo").value.trim(),
+      title_en: document.getElementById("giftTitleEn").value.trim(),
+      body_ko: document.getElementById("giftBodyKo").value.trim(),
+      body_en: document.getElementById("giftBodyEn").value.trim(),
+      reward_type: "currency",
+      currency_type: document.querySelector('input[name="curType"]:checked').value,
+      currency_amount: parseInt(document.getElementById("giftAmount").value, 10),
+    };
+    const btn = document.getElementById("sendGiftBtn");
+    btn.disabled = true;
+    try {
+      const res = await apiFetch("/rest/v1/admin_gifts", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      alert(recipient.nickname + " 님에게 선물을 보냈어요.");
+      resetForm();
+      await loadHistory();
+    } catch (e) {
+      alert("전송 실패: " + e.message);
+      btn.disabled = false;
+    }
+  }
+
+  // ── 최근 보낸 선물 현황 ──
+  async function loadHistory() {
+    try {
+      const res = await apiFetch("/rest/v1/admin_gifts?select=*&order=created_at.desc&limit=50");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      historyRows = await res.json();
+      await renderHistory();
+    } catch (e) { showGlobalError("선물 현황을 못 불러왔어요: " + e.message); }
+  }
+  async function renderHistory() {
+    document.getElementById("historyCount").textContent = historyRows.length + "개";
+    const body = document.getElementById("historyBody");
+    if (historyRows.length === 0) {
+      body.innerHTML = `<tr><td colspan="6" class="empty-state">아직 보낸 선물이 없어요.</td></tr>`;
+      return;
+    }
+    const userIds = [...new Set(historyRows.map(r => r.recipient_id))];
+    const spaceIds = [...new Set(historyRows.map(r => r.space_id))];
+    let nickMap = {}, spaceMap = {};
+    try {
+      const [pRes, sRes] = await Promise.all([
+        apiFetch("/rest/v1/profiles?select=id,nickname&id=in.(" + userIds.join(",") + ")"),
+        apiFetch("/rest/v1/spaces?select=id,name&id=in.(" + spaceIds.join(",") + ")"),
+      ]);
+      if (pRes.ok) (await pRes.json()).forEach(p => nickMap[p.id] = p.nickname);
+      if (sRes.ok) (await sRes.json()).forEach(s => spaceMap[s.id] = s.name);
+    } catch (e) { /* 이름 조회 실패해도 테이블 자체는 보여줌 */ }
+
+    body.innerHTML = historyRows.map(r => {
+      const icon = r.currency_type === "Leaf" ? "🌿" : "🫐";
+      const badge = r.status === "completed" ? `<span class="badge completed">받음</span>` : `<span class="badge pending">대기중</span>`;
+      return `<tr>
+        <td>${escapeHtml(nickMap[r.recipient_id] || r.recipient_id.slice(0, 8))}</td>
+        <td>${escapeHtml(spaceMap[r.space_id] || r.space_id.slice(0, 8))}</td>
+        <td class="ov" title="${escapeHtml(r.title_ko)}">${escapeHtml(r.title_ko)}</td>
+        <td>${icon} ${r.currency_amount}</td>
+        <td>${badge}</td>
+        <td>${(r.created_at || "").slice(0, 10)}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  // ── 시작 ──
+  (async function init() {
+    document.getElementById("pickSearchInput").placeholder = "닉네임으로 검색 (2글자 이상)";
+    const handledOAuth = await handleOAuthCallback();
+    if (handledOAuth) return;
+    session = getSession();
+    if (session && session.access_token) await afterLogin();
+  })();
+</script>
+</body>
+</html>
