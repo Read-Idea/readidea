@@ -143,6 +143,19 @@
 
   .closet-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
   .closet-row .field-row { flex: 1; min-width: 160px; }
+  .hint-inline { font-weight: 400; color: var(--ink-faint); font-size: 10.5px; }
+
+  /* 건물 검색 콤보박스(2026-12-25) — 평범한 select 하나로 146개를 스크롤하던 걸 타이핑 검색으로 교체 */
+  .combo-text-input { border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px; font-family: inherit; width: 100%; }
+  .combo-text-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .combo-list { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; z-index: 20;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow);
+    max-height: 220px; overflow-y: auto; }
+  .combo-item { padding: 9px 12px; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+  .combo-item:hover { background: var(--accent-soft); color: var(--accent-ink); }
+  .combo-item .en { color: var(--ink-faint); font-size: 11.5px; }
+  .combo-empty { padding: 12px; font-size: 12.5px; color: var(--ink-faint); text-align: center; }
   .owned-warn {
     display: flex; gap: 8px; align-items: center; background: var(--warn-soft); color: var(--warn);
     border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-weight: 600;
@@ -313,12 +326,26 @@
       <div class="owned-warn" id="ownedWarn" hidden>⚠️ 이 유저는 이미 이 아이템을 갖고 있어요 — 보내도 안전하지만(중복 지급 없음) 효과가 없어요.</div>
 
       <div class="closet-row" id="buildingFields" hidden>
-        <div class="field-row" style="flex:2; min-width:220px;">
+        <div class="field-row" style="flex:2; min-width:220px; position:relative;">
           <label>건물</label>
-          <select id="giftBuildingType" onchange="onBuildingTypeChange()"></select>
+          <input type="text" id="buildingSearchInput" class="combo-text-input" placeholder="건물 이름으로 검색… (예: 책장, 울타리)" autocomplete="off"
+            oninput="renderBuildingSearchList()" onfocus="renderBuildingSearchList()" onblur="onBuildingSearchBlur()">
+          <div class="combo-list" id="buildingSearchList" hidden></div>
+          <input type="hidden" id="giftBuildingType" value="">
         </div>
       </div>
       <div class="owned-warn" id="buildingUniqueWarn" hidden>⚠️ 받는 사람의 그 공간엔 이미 이 건물이 있어요 — 배치가 막혀 선물이 "배치대기" 상태로 멈출 수 있어요.</div>
+
+      <div class="closet-row" id="buttonTextFields" hidden>
+        <div class="field-row">
+          <label>버튼 문구(한국어) <span class="hint-inline">비우면 자동생성</span></label>
+          <input type="text" id="giftButtonTextKo" placeholder="" oninput="renderPreview()">
+        </div>
+        <div class="field-row">
+          <label>버튼 문구(English) <span class="hint-inline">leave blank for auto</span></label>
+          <input type="text" id="giftButtonTextEn" placeholder="" oninput="renderPreview()">
+        </div>
+      </div>
     </div>
   </div>
 
@@ -674,6 +701,7 @@
     document.getElementById("currencyFields").hidden = mode !== "currency";
     document.getElementById("closetFields").hidden = mode !== "closet";
     document.getElementById("buildingFields").hidden = mode !== "building";
+    document.getElementById("buttonTextFields").hidden = mode === "currency";
     document.getElementById("ownedWarn").hidden = true;
     document.getElementById("buildingUniqueWarn").hidden = true;
     if (mode === "closet") {
@@ -681,7 +709,9 @@
       renderItemOptions();
     } else if (mode === "building") {
       await ensureBuildingCatalog();
-      renderBuildingOptions();
+      document.getElementById("buildingSearchInput").value = "";
+      document.getElementById("giftBuildingType").value = "";
+      document.getElementById("buildingSearchList").hidden = true;
     }
     await checkAlreadyOwned();
     await checkBuildingUniqueConflict();
@@ -729,9 +759,37 @@
       showGlobalError("건물 목록을 못 불러왔어요: " + e.message);
     }
   }
-  function renderBuildingOptions() {
-    const sel = document.getElementById("giftBuildingType");
-    sel.innerHTML = (buildingCatalog || []).map(b => `<option value="${escapeHtml(b.building_type)}">${escapeHtml(b.display_name_ko)}</option>`).join("");
+  // 2026-12-25(유저 지정) — 146개짜리 select 스크롤 대신 한국어/영문 이름으로 바로 좁혀지는
+  // 검색 콤보박스. 선택값 자체는 그대로 giftBuildingType(hidden input)에 저장해서, 이 값을
+  // 읽는 아래쪽 로직(checkBuildingUniqueConflict/updateSendButton/renderPreview/sendGift)은
+  // 전혀 안 건드려도 된다.
+  function renderBuildingSearchList() {
+    const q = document.getElementById("buildingSearchInput").value.trim();
+    const list = document.getElementById("buildingSearchList");
+    const matches = (buildingCatalog || []).filter(b =>
+      !q || b.display_name_ko.includes(q) || b.display_name_en.toLowerCase().includes(q.toLowerCase()));
+    list.hidden = false;
+    if (!matches.length) {
+      list.innerHTML = '<div class="combo-empty">일치하는 건물이 없어요</div>';
+      return;
+    }
+    list.innerHTML = matches.slice(0, 30).map(b =>
+      `<div class="combo-item" onmousedown="pickBuildingFromSearch('${b.building_type.replace(/'/g, "\\'")}')">
+        <span>${escapeHtml(b.display_name_ko)}</span><span class="en">${escapeHtml(b.display_name_en)}</span>
+      </div>`
+    ).join("");
+  }
+  function pickBuildingFromSearch(buildingType) {
+    const entry = (buildingCatalog || []).find(b => b.building_type === buildingType);
+    document.getElementById("giftBuildingType").value = buildingType;
+    document.getElementById("buildingSearchInput").value = entry ? entry.display_name_ko : buildingType;
+    document.getElementById("buildingSearchList").hidden = true;
+    onBuildingTypeChange();
+  }
+  // onmousedown(위)이 blur보다 먼저 발생해서 선택 자체는 이미 끝나 있지만, blur가 그 다음에
+  // 와서 리스트를 다시 열어둔 채로 남기지 않도록 짧게 지연 후 닫는다.
+  function onBuildingSearchBlur() {
+    setTimeout(() => { document.getElementById("buildingSearchList").hidden = true; }, 150);
   }
   async function onBuildingTypeChange() {
     await checkBuildingUniqueConflict();
@@ -780,6 +838,13 @@
     document.getElementById("previewEnBtn").style.color = lang === "en" ? "var(--accent-ink)" : "var(--ink-muted)";
     renderPreview();
   }
+  // 입력란이 비면 실제로 어떤 문구가 자동으로 나갈지 placeholder로 미리 보여준다(MainUIManager.
+  // SetClaimButtonText/levelup.claim_template과 동일한 포맷 — 미리보기 버튼과 달리 이모지는
+  // 안 붙는다, 실제 게임 자동생성 문구엔 이모지가 없음).
+  function updateButtonTextPlaceholders(nameKo, nameEn) {
+    document.getElementById("giftButtonTextKo").placeholder = nameKo ? (nameKo + " 받기") : "";
+    document.getElementById("giftButtonTextEn").placeholder = nameEn ? ("Claim " + nameEn) : "";
+  }
   function renderPreview() {
     const titleKo = document.getElementById("giftTitleKo").value.trim();
     const titleEn = document.getElementById("giftTitleEn").value.trim();
@@ -789,16 +854,21 @@
     document.getElementById("previewTitle").textContent = (previewLang === "en" ? titleEn : titleKo) || (previewLang === "en" ? "Title" : "제목");
     document.getElementById("previewMsg").textContent = (previewLang === "en" ? bodyEn : bodyKo) || (previewLang === "en" ? "Message" : "본문");
 
+    const customBtnText = (previewLang === "en" ? document.getElementById("giftButtonTextEn").value : document.getElementById("giftButtonTextKo").value).trim();
     if (rewardMode === "closet") {
       const type = document.querySelector('input[name="itemType"]:checked').value;
       const itemId = document.getElementById("giftItemId").value;
       const icon = type === "outfit" ? "👕" : "🎀";
-      document.getElementById("previewBtn").textContent = itemId ? (icon + " " + itemId + (previewLang === "en" ? " Claim" : " 받기")) : (previewLang === "en" ? "Pick an item" : "아이템을 선택하세요");
+      const autoText = itemId ? (icon + " " + itemId + (previewLang === "en" ? " Claim" : " 받기")) : (previewLang === "en" ? "Pick an item" : "아이템을 선택하세요");
+      document.getElementById("previewBtn").textContent = (itemId && customBtnText) ? customBtnText : autoText;
+      updateButtonTextPlaceholders(itemId ? itemId : "", itemId ? itemId : "");
     } else if (rewardMode === "building") {
       const bt = document.getElementById("giftBuildingType").value;
       const entry = (buildingCatalog || []).find(b => b.building_type === bt);
       const name = entry ? (previewLang === "en" ? entry.display_name_en : entry.display_name_ko) : "";
-      document.getElementById("previewBtn").textContent = name ? ("🏠 " + name + (previewLang === "en" ? " Place" : " 배치하기")) : (previewLang === "en" ? "Pick a building" : "건물을 선택하세요");
+      const autoText = name ? ("🏠 " + name + (previewLang === "en" ? " Claim" : " 받기")) : (previewLang === "en" ? "Pick a building" : "건물을 선택하세요");
+      document.getElementById("previewBtn").textContent = (name && customBtnText) ? customBtnText : autoText;
+      updateButtonTextPlaceholders(entry ? entry.display_name_ko : "", entry ? entry.display_name_en : "");
     } else {
       const isLeaf = document.querySelector('input[name="curType"]:checked').value === "Leaf";
       const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
@@ -832,6 +902,8 @@
     document.getElementById("giftAmount").value = "100";
     document.querySelector('input[name="curType"][value="Leaf"]').checked = true;
     document.querySelector('input[name="itemType"][value="outfit"]').checked = true;
+    document.getElementById("giftButtonTextKo").value = "";
+    document.getElementById("giftButtonTextEn").value = "";
     onCurrencyTypeChange();
     setRewardMode("currency");
   }
@@ -860,6 +932,14 @@
       payload.reward_type = "currency";
       payload.currency_type = document.querySelector('input[name="curType"]:checked').value;
       payload.currency_amount = parseInt(document.getElementById("giftAmount").value, 10);
+    }
+    // migration_233 — 비우면 null로 보내서 클라이언트가 지금처럼 자동생성 문구를 쓰게 둔다.
+    // 재화 모드는 입력란 자체가 숨겨져 있어(buttonTextFields) 항상 빈 값 → null.
+    if (rewardMode === "closet" || rewardMode === "building") {
+      const btnKo = document.getElementById("giftButtonTextKo").value.trim();
+      const btnEn = document.getElementById("giftButtonTextEn").value.trim();
+      payload.button_text_ko = btnKo || null;
+      payload.button_text_en = btnEn || null;
     }
     if (itemAlreadyOwned && !confirm(recipient.nickname + " 님은 이 아이템을 이미 갖고 있어요. 그래도 보낼까요? (지급 효과는 없고 선물 알림만 가요)")) return;
     if (buildingUniqueConflict && !confirm(recipient.nickname + " 님의 그 공간엔 이미 이 건물이 있어요. 그래도 보낼까요? (받는 사람이 배치를 못 하면 선물이 \"배치대기\" 상태로 멈춰요 — 나중에 \"배치취소\"로 되돌릴 수 있어요)")) return;
