@@ -141,6 +141,21 @@
   .currency-radio input { width: auto; accent-color: var(--accent); }
   .currency-radio label.checked { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 
+  .closet-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .closet-row .field-row { flex: 1; min-width: 160px; }
+  .owned-warn {
+    display: flex; gap: 8px; align-items: center; background: var(--warn-soft); color: var(--warn);
+    border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-weight: 600;
+  }
+  .action-btn {
+    appearance: none; font: inherit; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 5px 9px;
+    cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted); white-space: nowrap;
+  }
+  .action-btn.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); color: var(--danger); }
+  .action-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+  .badge.cancelled { background: var(--neutral-soft); color: var(--neutral); }
+  .type-tag { font-size: 11px; font-weight: 700; color: var(--ink-faint); }
+
   /* ── 미리보기: #WelcomeGiftPopup 실제 USS 값(Assets/UI/Styles/Global.uss) 비율 그대로 축소
      재현 — 흰 카드/검정 2px 테두리/radius24, 제목48/본문32 검정, 버튼은 시안(0,230,238) 바탕에
      검정 테두리+검정 바닥그림자 10px 오프셋. 실제 게임 폰트(한글 폴백 체인)는 USS에 직접 박혀
@@ -215,7 +230,7 @@
   <header class="page-head">
     <div>
       <h1>선물 관리</h1>
-      <p>Phase 1 — 재화(잎/블루베리)만 가능. 받는 사람 1명 + 소속 공간을 함께 고정해서 보냅니다.</p>
+      <p>재화(잎/블루베리) 또는 옷장(아웃핏/악세사리)을 받는 사람 1명에게 보냅니다. 옷장 선물은 개인 계정에 영구히 귀속되니 수신자를 보내기 전에 꼭 확인하세요.</p>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
       <a class="btn-link" href="https://www.readidea.co.kr/bbapp/korea/admin/translations/" target="_blank" rel="noopener">🌐 번역 리뷰 콘솔</a>
@@ -226,6 +241,7 @@
   <div class="login-msg error" id="globalError" hidden></div>
 
   <div class="safety-note"><span class="ic">ℹ️</span><div><b>받는 사람 = 닉네임 + 소속 공간 조합으로 고정됩니다.</b> 잎/블루베리는 개인이 아니라 가족 공간 공동자산이라, 유저가 여러 공간에 속해 있어도 "어느 공간에 넣을지"가 보낼 때 같이 확정돼요. 받는 사람이 그 공간을 나간 뒤에 받기를 누르면 수령 처리는 되지만 재화는 지급되지 않아요(드문 엣지케이스).</div></div>
+  <div class="safety-note" style="background:var(--warn-soft); color:var(--warn); border-color:color-mix(in srgb, var(--warn) 35%, transparent);"><span class="ic">⚠️</span><div><b>옷장 선물은 재화와 달리 "개인" 계정에만 귀속돼요.</b> 재화는 가족 공용자산이라 멤버를 잘못 골라도 의도한 가족이 결국 같이 쓸 수 있지만, 옷장은 고른 그 한 사람만 영구히 받아요 — "공간으로 찾기"에서 가족 중 누구인지 반드시 다시 확인하세요. 받은 뒤 실수를 발견하면 아래 내역에서 "회수"로 되돌릴 수 있어요(해당 선물로 생긴 소유만 정확히 지워지고, 그 유저가 직접 구매한 기록은 건드리지 않아요).</div></div>
 
   <div class="card">
     <div class="card-head"><h2>1. 받는 사람 찾기</h2></div>
@@ -260,7 +276,12 @@
         <div class="field-row"><label>본문(한국어)</label><textarea rows="2" id="giftBodyKo" placeholder="예: 생일 축하해요! 작은 선물을 준비했어요." oninput="renderPreview()"></textarea></div>
         <div class="field-row"><label>본문(English)</label><textarea rows="2" id="giftBodyEn" placeholder="e.g. Happy birthday! Here's a little something." oninput="renderPreview()"></textarea></div>
       </div>
-      <div class="currency-row">
+      <div class="mode-toggle" style="margin-top:4px;">
+        <button class="active" id="rewardModeCurrencyBtn" onclick="setRewardMode('currency')">재화</button>
+        <button id="rewardModeClosetBtn" onclick="setRewardMode('closet')">옷장</button>
+      </div>
+
+      <div class="currency-row" id="currencyFields">
         <div class="field-row">
           <label>재화 종류</label>
           <div class="currency-radio">
@@ -273,6 +294,21 @@
           <input type="number" id="giftAmount" min="1" step="1" value="100" oninput="renderPreview()">
         </div>
       </div>
+
+      <div class="closet-row" id="closetFields" hidden>
+        <div class="field-row">
+          <label>종류</label>
+          <div class="currency-radio">
+            <label id="itemOutfitLabel" class="checked"><input type="radio" name="itemType" value="outfit" checked onchange="onItemTypeChange()">👕 옷</label>
+            <label id="itemAccessoryLabel"><input type="radio" name="itemType" value="accessory" onchange="onItemTypeChange()">🎀 악세사리</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>아이템</label>
+          <select id="giftItemId" onchange="onItemIdChange()"></select>
+        </div>
+      </div>
+      <div class="owned-warn" id="ownedWarn" hidden>⚠️ 이 유저는 이미 이 아이템을 갖고 있어요 — 보내도 안전하지만(중복 지급 없음) 효과가 없어요.</div>
     </div>
   </div>
 
@@ -306,8 +342,8 @@
     <div class="card-head"><h2>최근 보낸 선물</h2><span class="count" id="historyCount"></span></div>
     <div class="card-body-pad" style="overflow-x:auto;">
       <table class="gift-table" id="historyTable">
-        <thead><tr><th>받는 사람</th><th>공간</th><th>제목</th><th>재화</th><th>상태</th><th>보낸 날짜</th></tr></thead>
-        <tbody id="historyBody"><tr><td colspan="6" class="empty-state">불러오는 중…</td></tr></tbody>
+        <thead><tr><th>받는 사람</th><th>공간</th><th>제목</th><th>내용</th><th>상태</th><th>보낸 날짜</th><th>관리</th></tr></thead>
+        <tbody id="historyBody"><tr><td colspan="7" class="empty-state">불러오는 중…</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -330,6 +366,9 @@
   let recipient = null; // { userId, nickname, spaceId, spaceName }
   let previewLang = "ko";
   let historyRows = [];
+  let rewardMode = "currency"; // 'currency' | 'closet'
+  let closetCatalog = null; // [{item_type, item_id, cost_leaf, heart_reward}] — 지연 로드
+  let itemAlreadyOwned = false;
 
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
@@ -588,6 +627,7 @@
     document.getElementById("contentCard").style.pointerEvents = "auto";
     document.getElementById("previewCard").style.opacity = "1";
     document.getElementById("previewCard").style.pointerEvents = "auto";
+    checkAlreadyOwned().then(() => { updateSendButton(); renderPreview(); });
     updateSendButton();
     renderPreview();
   }
@@ -599,6 +639,8 @@
     document.getElementById("contentCard").style.pointerEvents = "none";
     document.getElementById("previewCard").style.opacity = "0.5";
     document.getElementById("previewCard").style.pointerEvents = "none";
+    itemAlreadyOwned = false;
+    document.getElementById("ownedWarn").hidden = true;
     updateSendButton();
   }
 
@@ -608,6 +650,66 @@
     document.getElementById("curLeafLabel").classList.toggle("checked", isLeaf);
     document.getElementById("curBerryLabel").classList.toggle("checked", !isLeaf);
     renderPreview();
+  }
+
+  async function setRewardMode(mode) {
+    rewardMode = mode;
+    document.getElementById("rewardModeCurrencyBtn").classList.toggle("active", mode === "currency");
+    document.getElementById("rewardModeClosetBtn").classList.toggle("active", mode === "closet");
+    document.getElementById("currencyFields").hidden = mode !== "currency";
+    document.getElementById("closetFields").hidden = mode !== "closet";
+    if (mode === "closet") {
+      await ensureClosetCatalog();
+      renderItemOptions();
+    }
+    await checkAlreadyOwned();
+    renderPreview();
+  }
+  async function ensureClosetCatalog() {
+    if (closetCatalog) return;
+    try {
+      const res = await apiFetch("/rest/v1/closet_item_catalog?select=item_type,item_id,cost_leaf,heart_reward&order=item_type.asc,item_id.asc");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      closetCatalog = await res.json();
+    } catch (e) {
+      closetCatalog = [];
+      showGlobalError("옷장 아이템 목록을 못 불러왔어요: " + e.message);
+    }
+  }
+  function renderItemOptions() {
+    const type = document.querySelector('input[name="itemType"]:checked').value;
+    const items = (closetCatalog || []).filter(i => i.item_type === type);
+    const sel = document.getElementById("giftItemId");
+    sel.innerHTML = items.map(i => `<option value="${escapeHtml(i.item_id)}">${escapeHtml(i.item_id)} (🌿${i.cost_leaf} · ♥${i.heart_reward})</option>`).join("");
+  }
+  async function onItemTypeChange() {
+    const isOutfit = document.querySelector('input[name="itemType"]:checked').value === "outfit";
+    document.getElementById("itemOutfitLabel").classList.toggle("checked", isOutfit);
+    document.getElementById("itemAccessoryLabel").classList.toggle("checked", !isOutfit);
+    renderItemOptions();
+    await checkAlreadyOwned();
+    renderPreview();
+  }
+  async function onItemIdChange() {
+    await checkAlreadyOwned();
+    renderPreview();
+  }
+  // "이미 보유중" 사전 경고 — closet_ownership_select_admin(migration_225) 정책으로 조회.
+  // 보내는 걸 막지는 않는다(멱등이라 무해) — 보내기 전에 관리자가 알고 있게만 한다.
+  async function checkAlreadyOwned() {
+    itemAlreadyOwned = false;
+    document.getElementById("ownedWarn").hidden = true;
+    if (rewardMode !== "closet" || !recipient) return;
+    const sel = document.getElementById("giftItemId");
+    if (!sel.value) return;
+    const type = document.querySelector('input[name="itemType"]:checked').value;
+    try {
+      const res = await apiFetch("/rest/v1/closet_ownership?select=item_id&user_id=eq." + recipient.userId + "&item_type=eq." + type + "&item_id=eq." + encodeURIComponent(sel.value));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const rows = await res.json();
+      itemAlreadyOwned = rows.length > 0;
+      document.getElementById("ownedWarn").hidden = !itemAlreadyOwned;
+    } catch (e) { /* 경고 조회 실패는 전송을 막지 않음 */ }
   }
   function setPreviewLang(lang) {
     previewLang = lang;
@@ -622,13 +724,21 @@
     const titleEn = document.getElementById("giftTitleEn").value.trim();
     const bodyKo = document.getElementById("giftBodyKo").value.trim();
     const bodyEn = document.getElementById("giftBodyEn").value.trim();
-    const isLeaf = document.querySelector('input[name="curType"]:checked').value === "Leaf";
-    const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
-    const icon = isLeaf ? "🌿" : "🫐";
 
     document.getElementById("previewTitle").textContent = (previewLang === "en" ? titleEn : titleKo) || (previewLang === "en" ? "Title" : "제목");
     document.getElementById("previewMsg").textContent = (previewLang === "en" ? bodyEn : bodyKo) || (previewLang === "en" ? "Message" : "본문");
-    document.getElementById("previewBtn").textContent = icon + " " + amount + (previewLang === "en" ? " Claim" : " 받기");
+
+    if (rewardMode === "closet") {
+      const type = document.querySelector('input[name="itemType"]:checked').value;
+      const itemId = document.getElementById("giftItemId").value;
+      const icon = type === "outfit" ? "👕" : "🎀";
+      document.getElementById("previewBtn").textContent = itemId ? (icon + " " + itemId + (previewLang === "en" ? " Claim" : " 받기")) : (previewLang === "en" ? "Pick an item" : "아이템을 선택하세요");
+    } else {
+      const isLeaf = document.querySelector('input[name="curType"]:checked').value === "Leaf";
+      const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
+      const icon = isLeaf ? "🌿" : "🫐";
+      document.getElementById("previewBtn").textContent = icon + " " + amount + (previewLang === "en" ? " Claim" : " 받기");
+    }
     updateSendButton();
   }
   function updateSendButton() {
@@ -636,9 +746,14 @@
     const titleEn = document.getElementById("giftTitleEn").value.trim();
     const bodyKo = document.getElementById("giftBodyKo").value.trim();
     const bodyEn = document.getElementById("giftBodyEn").value.trim();
-    const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
-    const ok = !!recipient && !!titleKo && !!titleEn && !!bodyKo && !!bodyEn && amount > 0;
-    document.getElementById("sendGiftBtn").disabled = !ok;
+    const textsOk = !!recipient && !!titleKo && !!titleEn && !!bodyKo && !!bodyEn;
+    let rewardOk;
+    if (rewardMode === "closet") {
+      rewardOk = !!document.getElementById("giftItemId").value;
+    } else {
+      rewardOk = (parseInt(document.getElementById("giftAmount").value, 10) || 0) > 0;
+    }
+    document.getElementById("sendGiftBtn").disabled = !(textsOk && rewardOk);
   }
   function resetForm() {
     changeRecipient();
@@ -648,22 +763,31 @@
     document.getElementById("giftBodyEn").value = "";
     document.getElementById("giftAmount").value = "100";
     document.querySelector('input[name="curType"][value="Leaf"]').checked = true;
+    document.querySelector('input[name="itemType"][value="outfit"]').checked = true;
     onCurrencyTypeChange();
+    setRewardMode("currency");
   }
   async function sendGift() {
     if (!recipient) return;
     const payload = {
       recipient_id: recipient.userId,
-      space_id: recipient.spaceId,
       created_by: session.user.id,
       title_ko: document.getElementById("giftTitleKo").value.trim(),
       title_en: document.getElementById("giftTitleEn").value.trim(),
       body_ko: document.getElementById("giftBodyKo").value.trim(),
       body_en: document.getElementById("giftBodyEn").value.trim(),
-      reward_type: "currency",
-      currency_type: document.querySelector('input[name="curType"]:checked').value,
-      currency_amount: parseInt(document.getElementById("giftAmount").value, 10),
     };
+    if (rewardMode === "closet") {
+      payload.reward_type = "closet_item";
+      payload.item_type = document.querySelector('input[name="itemType"]:checked').value;
+      payload.item_id = document.getElementById("giftItemId").value;
+    } else {
+      payload.space_id = recipient.spaceId;
+      payload.reward_type = "currency";
+      payload.currency_type = document.querySelector('input[name="curType"]:checked').value;
+      payload.currency_amount = parseInt(document.getElementById("giftAmount").value, 10);
+    }
+    if (itemAlreadyOwned && !confirm(recipient.nickname + " 님은 이 아이템을 이미 갖고 있어요. 그래도 보낼까요? (지급 효과는 없고 선물 알림만 가요)")) return;
     const btn = document.getElementById("sendGiftBtn");
     btn.disabled = true;
     try {
@@ -681,6 +805,33 @@
       btn.disabled = false;
     }
   }
+  // 수령 전 취소 — admin_gifts_all_admin(migration_222) UPDATE 정책이 이미 커버, 행은 지우지
+  // 않고 상태만 바꿔서 기록을 남긴다.
+  async function cancelGift(id) {
+    if (!confirm("이 선물을 취소할까요? (아직 안 받은 선물만 취소할 수 있어요)")) return;
+    try {
+      const res = await apiFetch("/rest/v1/admin_gifts?id=eq." + id, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "cancelled", cancelled_at: new Date().toISOString() }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      await loadHistory();
+    } catch (e) { alert("취소 실패: " + e.message); }
+  }
+  // 수령 후 회수(옷장 선물 전용) — revoke_admin_gift_closet_item(migration_225)이 이 선물
+  // 건(source_gift_id)으로 생긴 closet_ownership 행만 정확히 지운다. 받는 사람이 이미 앱을
+  // 켜둔 상태였다면 로컬 캐시는 다음 로그인 때 서버와 다시 동기화되기 전까지 반영이 늦을 수 있음.
+  async function revokeGift(id) {
+    if (!confirm("이 옷장 선물을 회수할까요? 서버 소유 기록만 정확히 지워지고(그 유저가 직접 산 기록은 안 건드림), 받는 사람이 앱을 켜둔 상태면 다음 로그인 전까지는 화면에 남아있을 수 있어요.")) return;
+    try {
+      const res = await apiFetch("/rest/v1/rpc/revoke_admin_gift_closet_item", {
+        method: "POST",
+        body: JSON.stringify({ p_gift_id: id }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      await loadHistory();
+    } catch (e) { alert("회수 실패: " + e.message); }
+  }
 
   // ── 최근 보낸 선물 현황 ──
   async function loadHistory() {
@@ -695,31 +846,38 @@
     document.getElementById("historyCount").textContent = historyRows.length + "개";
     const body = document.getElementById("historyBody");
     if (historyRows.length === 0) {
-      body.innerHTML = `<tr><td colspan="6" class="empty-state">아직 보낸 선물이 없어요.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="empty-state">아직 보낸 선물이 없어요.</td></tr>`;
       return;
     }
     const userIds = [...new Set(historyRows.map(r => r.recipient_id))];
-    const spaceIds = [...new Set(historyRows.map(r => r.space_id))];
+    const spaceIds = [...new Set(historyRows.map(r => r.space_id).filter(Boolean))];
     let nickMap = {}, spaceMap = {};
     try {
-      const [pRes, sRes] = await Promise.all([
-        apiFetch("/rest/v1/profiles?select=id,nickname&id=in.(" + userIds.join(",") + ")"),
-        apiFetch("/rest/v1/spaces?select=id,name&id=in.(" + spaceIds.join(",") + ")"),
-      ]);
+      const reqs = [apiFetch("/rest/v1/profiles?select=id,nickname&id=in.(" + userIds.join(",") + ")")];
+      if (spaceIds.length > 0) reqs.push(apiFetch("/rest/v1/spaces?select=id,name&id=in.(" + spaceIds.join(",") + ")"));
+      const [pRes, sRes] = await Promise.all(reqs);
       if (pRes.ok) (await pRes.json()).forEach(p => nickMap[p.id] = p.nickname);
-      if (sRes.ok) (await sRes.json()).forEach(s => spaceMap[s.id] = s.name);
+      if (sRes && sRes.ok) (await sRes.json()).forEach(s => spaceMap[s.id] = s.name);
     } catch (e) { /* 이름 조회 실패해도 테이블 자체는 보여줌 */ }
 
+    const badges = { pending: `<span class="badge pending">대기중</span>`, completed: `<span class="badge completed">받음</span>`, cancelled: `<span class="badge cancelled">취소됨</span>` };
     body.innerHTML = historyRows.map(r => {
-      const icon = r.currency_type === "Leaf" ? "🌿" : "🫐";
-      const badge = r.status === "completed" ? `<span class="badge completed">받음</span>` : `<span class="badge pending">대기중</span>`;
+      const badge = badges[r.status] || r.status;
+      const isCloset = r.reward_type === "closet_item";
+      const content = isCloset
+        ? `<span class="type-tag">${r.item_type === "outfit" ? "👕 옷" : "🎀 악세"}</span> ${escapeHtml(r.item_id)}`
+        : `${r.currency_type === "Leaf" ? "🌿" : "🫐"} ${r.currency_amount}`;
+      let actions = "";
+      if (r.status === "pending") actions = `<button class="action-btn" onclick="cancelGift('${r.id}')">취소</button>`;
+      else if (r.status === "completed" && isCloset) actions = `<button class="action-btn danger" onclick="revokeGift('${r.id}')">회수</button>`;
       return `<tr>
         <td>${escapeHtml(nickMap[r.recipient_id] || r.recipient_id.slice(0, 8))}</td>
-        <td>${escapeHtml(spaceMap[r.space_id] || r.space_id.slice(0, 8))}</td>
+        <td>${r.space_id ? escapeHtml(spaceMap[r.space_id] || r.space_id.slice(0, 8)) : "—"}</td>
         <td class="ov" title="${escapeHtml(r.title_ko)}">${escapeHtml(r.title_ko)}</td>
-        <td>${icon} ${r.currency_amount}</td>
+        <td>${content}</td>
         <td>${badge}</td>
         <td>${(r.created_at || "").slice(0, 10)}</td>
+        <td>${actions}</td>
       </tr>`;
     }).join("");
   }
