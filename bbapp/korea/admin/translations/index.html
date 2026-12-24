@@ -99,7 +99,7 @@
   header.page-head h1 { font-size: 22px; color: var(--ink); }
   header.page-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13.5px; }
 
-  .summary-row { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; }
+  .summary-row { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 10px; }
   @media (max-width: 760px) { .summary-row { grid-template-columns: repeat(3, minmax(0,1fr)); } }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); cursor: pointer; text-align: left; font: inherit; }
   .tile:hover { border-color: var(--accent); }
@@ -111,6 +111,7 @@
   .tile.briefed .num { color: var(--info); }
   .tile.approved .num { color: var(--accent); }
   .tile.applied .num { color: var(--good); }
+  .tile.반려 .num { color: var(--danger); }
 
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
   .chip-row { display: flex; flex-wrap: wrap; gap: 10px 12px; padding-top: 5px; }
@@ -236,6 +237,7 @@
   select.status-select.briefed { background: var(--info-soft); color: var(--info); }
   select.status-select.approved { background: var(--accent-soft); color: var(--accent-ink); }
   select.status-select.applied { background: var(--good-soft); color: var(--good); }
+  select.status-select.반려 { background: var(--danger-soft); color: var(--danger); }
   .status-select-wrap::after {
     content: "▾"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
     font-size: 10px; pointer-events: none; color: currentColor; opacity: .75;
@@ -455,8 +457,9 @@
     briefed:  { label: "브리핑됨",     cls: "briefed" },
     approved: { label: "승인됨",       cls: "approved" },
     applied:  { label: "적용완료",     cls: "applied" },
+    반려:      { label: "반려",        cls: "반려" },
   };
-  const STATUS_ORDER = ["none", "pending", "briefed", "approved", "applied"];
+  const STATUS_ORDER = ["none", "pending", "briefed", "approved", "applied", "반려"];
 
   let rows = [];
   let session = null; // { access_token, refresh_token, user, expires_at }
@@ -812,7 +815,7 @@
     return Object.keys(c).sort((a, b) => a.localeCompare(b, "ko")).map(name => ({ name, count: c[name] }));
   }
   function counts() {
-    const c = { none: 0, pending: 0, briefed: 0, approved: 0, applied: 0 };
+    const c = { none: 0, pending: 0, briefed: 0, approved: 0, applied: 0, 반려: 0 };
     rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
     return c;
   }
@@ -824,6 +827,7 @@
       { k: "briefed", label: "브리핑됨" },
       { k: "approved", label: "승인됨" },
       { k: "applied", label: "적용완료" },
+      { k: "반려", label: "반려" },
       { k: "전체", label: "전체 키", total: true },
     ];
     document.getElementById("summaryRow").innerHTML = tiles.map(t => {
