@@ -230,7 +230,7 @@
   <header class="page-head">
     <div>
       <h1>선물 관리</h1>
-      <p>재화(잎/블루베리) 또는 옷장(아웃핏/악세사리)을 받는 사람 1명에게 보냅니다. 옷장 선물은 개인 계정에 영구히 귀속되니 수신자를 보내기 전에 꼭 확인하세요.</p>
+      <p>재화(잎/블루베리), 옷장(아웃핏/악세사리) 또는 건물을 받는 사람 1명에게 보냅니다. 옷장 선물은 개인 계정에 영구히 귀속되고, 건물 선물은 받는 사람이 직접 배치해야 완료되니 수신자를 보내기 전에 꼭 확인하세요.</p>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
       <a class="btn-link" href="https://www.readidea.co.kr/bbapp/korea/admin/translations/" target="_blank" rel="noopener">🌐 번역 리뷰 콘솔</a>
@@ -242,6 +242,7 @@
 
   <div class="safety-note"><span class="ic">ℹ️</span><div><b>받는 사람 = 닉네임 + 소속 공간 조합으로 고정됩니다.</b> 잎/블루베리는 개인이 아니라 가족 공간 공동자산이라, 유저가 여러 공간에 속해 있어도 "어느 공간에 넣을지"가 보낼 때 같이 확정돼요. 받는 사람이 그 공간을 나간 뒤에 받기를 누르면 수령 처리는 되지만 재화는 지급되지 않아요(드문 엣지케이스).</div></div>
   <div class="safety-note" style="background:var(--warn-soft); color:var(--warn); border-color:color-mix(in srgb, var(--warn) 35%, transparent);"><span class="ic">⚠️</span><div><b>옷장 선물은 재화와 달리 "개인" 계정에만 귀속돼요.</b> 재화는 가족 공용자산이라 멤버를 잘못 골라도 의도한 가족이 결국 같이 쓸 수 있지만, 옷장은 고른 그 한 사람만 영구히 받아요 — "공간으로 찾기"에서 가족 중 누구인지 반드시 다시 확인하세요. 받은 뒤 실수를 발견하면 아래 내역에서 "회수"로 되돌릴 수 있어요(해당 선물로 생긴 소유만 정확히 지워지고, 그 유저가 직접 구매한 기록은 건드리지 않아요).</div></div>
+  <div class="safety-note" style="background:var(--info-soft); color:var(--info); border-color:color-mix(in srgb, var(--info) 35%, transparent);"><span class="ic">🏠</span><div><b>건물 선물은 "받기"가 끝이 아니에요 — 받는 사람이 직접 칸에 놓아야 완료됩니다.</b> 놓기 전까지는 "배치대기" 상태로 아래 내역에 남고, 그동안만 "배치취소"로 되돌릴 수 있어요. 일단 놓이고 나면 이 게임엔 건물을 지우는 기능 자체가 없어서(선물이든 직접 구매든 공통 한계) 되돌릴 방법이 없어요 — 보내기 전에 받는 사람의 공간에 똑같은 건물이 이미 있는지(아래 선택 시 자동 경고) 꼭 확인하세요, 이미 있으면 "배치대기"에서 영원히 못 움직일 수 있어요.</div></div>
 
   <div class="card">
     <div class="card-head"><h2>1. 받는 사람 찾기</h2></div>
@@ -279,6 +280,7 @@
       <div class="mode-toggle" style="margin-top:4px;">
         <button class="active" id="rewardModeCurrencyBtn" onclick="setRewardMode('currency')">재화</button>
         <button id="rewardModeClosetBtn" onclick="setRewardMode('closet')">옷장</button>
+        <button id="rewardModeBuildingBtn" onclick="setRewardMode('building')">건물</button>
       </div>
 
       <div class="currency-row" id="currencyFields">
@@ -309,6 +311,14 @@
         </div>
       </div>
       <div class="owned-warn" id="ownedWarn" hidden>⚠️ 이 유저는 이미 이 아이템을 갖고 있어요 — 보내도 안전하지만(중복 지급 없음) 효과가 없어요.</div>
+
+      <div class="closet-row" id="buildingFields" hidden>
+        <div class="field-row" style="flex:2; min-width:220px;">
+          <label>건물</label>
+          <select id="giftBuildingType" onchange="onBuildingTypeChange()"></select>
+        </div>
+      </div>
+      <div class="owned-warn" id="buildingUniqueWarn" hidden>⚠️ 받는 사람의 그 공간엔 이미 이 건물이 있어요 — 배치가 막혀 선물이 "배치대기" 상태로 멈출 수 있어요.</div>
     </div>
   </div>
 
@@ -366,9 +376,11 @@
   let recipient = null; // { userId, nickname, spaceId, spaceName }
   let previewLang = "ko";
   let historyRows = [];
-  let rewardMode = "currency"; // 'currency' | 'closet'
+  let rewardMode = "currency"; // 'currency' | 'closet' | 'building'
   let closetCatalog = null; // [{item_type, item_id, cost_leaf, heart_reward}] — 지연 로드
   let itemAlreadyOwned = false;
+  let buildingCatalog = null; // [{building_type, display_name_ko, display_name_en}] — 지연 로드(giftable=true만)
+  let buildingUniqueConflict = false;
 
   function escapeHtml(s) {
     return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
@@ -641,6 +653,8 @@
     document.getElementById("previewCard").style.pointerEvents = "none";
     itemAlreadyOwned = false;
     document.getElementById("ownedWarn").hidden = true;
+    buildingUniqueConflict = false;
+    document.getElementById("buildingUniqueWarn").hidden = true;
     updateSendButton();
   }
 
@@ -656,13 +670,21 @@
     rewardMode = mode;
     document.getElementById("rewardModeCurrencyBtn").classList.toggle("active", mode === "currency");
     document.getElementById("rewardModeClosetBtn").classList.toggle("active", mode === "closet");
+    document.getElementById("rewardModeBuildingBtn").classList.toggle("active", mode === "building");
     document.getElementById("currencyFields").hidden = mode !== "currency";
     document.getElementById("closetFields").hidden = mode !== "closet";
+    document.getElementById("buildingFields").hidden = mode !== "building";
+    document.getElementById("ownedWarn").hidden = true;
+    document.getElementById("buildingUniqueWarn").hidden = true;
     if (mode === "closet") {
       await ensureClosetCatalog();
       renderItemOptions();
+    } else if (mode === "building") {
+      await ensureBuildingCatalog();
+      renderBuildingOptions();
     }
     await checkAlreadyOwned();
+    await checkBuildingUniqueConflict();
     renderPreview();
   }
   async function ensureClosetCatalog() {
@@ -693,6 +715,45 @@
   async function onItemIdChange() {
     await checkAlreadyOwned();
     renderPreview();
+  }
+  // building_gift_catalog(migration_231) — giftable=true만 가져온다(실제 돈 결제/성격유형
+  // 잠김 건물은 claim_admin_gift도 거부하지만, 콘솔에서 애초에 고를 수 없게 숨긴다).
+  async function ensureBuildingCatalog() {
+    if (buildingCatalog) return;
+    try {
+      const res = await apiFetch("/rest/v1/building_gift_catalog?select=building_type,display_name_ko,display_name_en&giftable=eq.true&order=display_name_ko.asc");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      buildingCatalog = await res.json();
+    } catch (e) {
+      buildingCatalog = [];
+      showGlobalError("건물 목록을 못 불러왔어요: " + e.message);
+    }
+  }
+  function renderBuildingOptions() {
+    const sel = document.getElementById("giftBuildingType");
+    sel.innerHTML = (buildingCatalog || []).map(b => `<option value="${escapeHtml(b.building_type)}">${escapeHtml(b.display_name_ko)}</option>`).join("");
+  }
+  async function onBuildingTypeChange() {
+    await checkBuildingUniqueConflict();
+    renderPreview();
+  }
+  // 사전경고 전용(보내기를 막지는 않음) — space_unique_buildings_select_admin(migration_231)
+  // 정책으로 조회. 행이 있으면 받는 사람의 그 공간에 이미 이 건물이 있다는 뜻이라, 선물이
+  // claimed_unplaced에서 영원히 못 움직일 위험을 미리 알려준다 — 실제 차단은 클라이언트
+  // 배치 시점에 일어난다(이 경고는 보낼지 말지 결정을 돕는 용도일 뿐).
+  async function checkBuildingUniqueConflict() {
+    buildingUniqueConflict = false;
+    document.getElementById("buildingUniqueWarn").hidden = true;
+    if (rewardMode !== "building" || !recipient) return;
+    const sel = document.getElementById("giftBuildingType");
+    if (!sel.value) return;
+    try {
+      const res = await apiFetch("/rest/v1/space_unique_buildings?select=building_type&space_id=eq." + recipient.spaceId + "&building_type=eq." + encodeURIComponent(sel.value));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const rows = await res.json();
+      buildingUniqueConflict = rows.length > 0;
+      document.getElementById("buildingUniqueWarn").hidden = !buildingUniqueConflict;
+    } catch (e) { /* 경고 조회 실패는 전송을 막지 않음 */ }
   }
   // "이미 보유중" 사전 경고 — closet_ownership_select_admin(migration_225) 정책으로 조회.
   // 보내는 걸 막지는 않는다(멱등이라 무해) — 보내기 전에 관리자가 알고 있게만 한다.
@@ -733,6 +794,11 @@
       const itemId = document.getElementById("giftItemId").value;
       const icon = type === "outfit" ? "👕" : "🎀";
       document.getElementById("previewBtn").textContent = itemId ? (icon + " " + itemId + (previewLang === "en" ? " Claim" : " 받기")) : (previewLang === "en" ? "Pick an item" : "아이템을 선택하세요");
+    } else if (rewardMode === "building") {
+      const bt = document.getElementById("giftBuildingType").value;
+      const entry = (buildingCatalog || []).find(b => b.building_type === bt);
+      const name = entry ? (previewLang === "en" ? entry.display_name_en : entry.display_name_ko) : "";
+      document.getElementById("previewBtn").textContent = name ? ("🏠 " + name + (previewLang === "en" ? " Place" : " 배치하기")) : (previewLang === "en" ? "Pick a building" : "건물을 선택하세요");
     } else {
       const isLeaf = document.querySelector('input[name="curType"]:checked').value === "Leaf";
       const amount = parseInt(document.getElementById("giftAmount").value, 10) || 0;
@@ -750,6 +816,8 @@
     let rewardOk;
     if (rewardMode === "closet") {
       rewardOk = !!document.getElementById("giftItemId").value;
+    } else if (rewardMode === "building") {
+      rewardOk = !!document.getElementById("giftBuildingType").value;
     } else {
       rewardOk = (parseInt(document.getElementById("giftAmount").value, 10) || 0) > 0;
     }
@@ -781,6 +849,12 @@
       payload.reward_type = "closet_item";
       payload.item_type = document.querySelector('input[name="itemType"]:checked').value;
       payload.item_id = document.getElementById("giftItemId").value;
+    } else if (rewardMode === "building") {
+      // space_id는 안 보낸다 — 건물은 재화와 달리 "어느 공간"에 보내는 게 아니라, 받는 사람이
+      // 자기 홈 공간에서 직접 칸을 골라 배치하는 것(claim_admin_gift의 building 분기 참고).
+      payload.reward_type = "building";
+      payload.item_type = "building";
+      payload.item_id = document.getElementById("giftBuildingType").value;
     } else {
       payload.space_id = recipient.spaceId;
       payload.reward_type = "currency";
@@ -788,6 +862,7 @@
       payload.currency_amount = parseInt(document.getElementById("giftAmount").value, 10);
     }
     if (itemAlreadyOwned && !confirm(recipient.nickname + " 님은 이 아이템을 이미 갖고 있어요. 그래도 보낼까요? (지급 효과는 없고 선물 알림만 가요)")) return;
+    if (buildingUniqueConflict && !confirm(recipient.nickname + " 님의 그 공간엔 이미 이 건물이 있어요. 그래도 보낼까요? (받는 사람이 배치를 못 하면 선물이 \"배치대기\" 상태로 멈춰요 — 나중에 \"배치취소\"로 되돌릴 수 있어요)")) return;
     const btn = document.getElementById("sendGiftBtn");
     btn.disabled = true;
     try {
@@ -832,6 +907,21 @@
       await loadHistory();
     } catch (e) { alert("회수 실패: " + e.message); }
   }
+  // 배치 전(claimed_unplaced) 건물 선물만 취소 — cancel_claimed_unplaced_building_gift
+  // (migration_231)가 그 상태일 때만 되돌린다. 이미 놓인 건물(completed)은 이 게임에 건물
+  // 삭제 기능 자체가 없어서 되돌릴 방법이 없다(Option A, 유저 확인 — closet의 "회수"와 달리
+  // 건물엔 수령 후 되돌리기가 아예 없음).
+  async function cancelUnplacedBuildingGift(id) {
+    if (!confirm("이 건물 선물의 배치를 취소할까요? (아직 안 놓인 \"배치대기\" 선물만 취소할 수 있어요 — 이미 놓인 건물은 되돌릴 수 없어요)")) return;
+    try {
+      const res = await apiFetch("/rest/v1/rpc/cancel_claimed_unplaced_building_gift", {
+        method: "POST",
+        body: JSON.stringify({ p_gift_id: id }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      await loadHistory();
+    } catch (e) { alert("배치취소 실패: " + e.message); }
+  }
 
   // ── 최근 보낸 선물 현황 ──
   async function loadHistory() {
@@ -860,16 +950,32 @@
       if (sRes && sRes.ok) (await sRes.json()).forEach(s => spaceMap[s.id] = s.name);
     } catch (e) { /* 이름 조회 실패해도 테이블 자체는 보여줌 */ }
 
-    const badges = { pending: `<span class="badge pending">대기중</span>`, completed: `<span class="badge completed">받음</span>`, cancelled: `<span class="badge cancelled">취소됨</span>` };
+    // 건물 선물이 하나라도 있으면 이름 표시용으로 카탈로그를 당겨온다(탭을 한 번도 안 열었어도).
+    let buildingNameMap = {};
+    if (historyRows.some(r => r.reward_type === "building")) {
+      await ensureBuildingCatalog();
+      (buildingCatalog || []).forEach(b => buildingNameMap[b.building_type] = b.display_name_ko);
+    }
+
+    const badges = {
+      pending: `<span class="badge pending">대기중</span>`,
+      claimed_unplaced: `<span class="badge" style="background:var(--info-soft); color:var(--info);">배치대기</span>`,
+      completed: `<span class="badge completed">받음</span>`,
+      cancelled: `<span class="badge cancelled">취소됨</span>`,
+    };
     body.innerHTML = historyRows.map(r => {
       const badge = badges[r.status] || r.status;
       const isCloset = r.reward_type === "closet_item";
+      const isBuilding = r.reward_type === "building";
       const content = isCloset
         ? `<span class="type-tag">${r.item_type === "outfit" ? "👕 옷" : "🎀 악세"}</span> ${escapeHtml(r.item_id)}`
-        : `${r.currency_type === "Leaf" ? "🌿" : "🫐"} ${r.currency_amount}`;
+        : isBuilding
+          ? `<span class="type-tag">🏠 건물</span> ${escapeHtml(buildingNameMap[r.item_id] || r.item_id)}`
+          : `${r.currency_type === "Leaf" ? "🌿" : "🫐"} ${r.currency_amount}`;
       let actions = "";
       if (r.status === "pending") actions = `<button class="action-btn" onclick="cancelGift('${r.id}')">취소</button>`;
       else if (r.status === "completed" && isCloset) actions = `<button class="action-btn danger" onclick="revokeGift('${r.id}')">회수</button>`;
+      else if (r.status === "claimed_unplaced") actions = `<button class="action-btn danger" onclick="cancelUnplacedBuildingGift('${r.id}')">배치취소</button>`;
       return `<tr>
         <td>${escapeHtml(nickMap[r.recipient_id] || r.recipient_id.slice(0, 8))}</td>
         <td>${r.space_id ? escapeHtml(spaceMap[r.space_id] || r.space_id.slice(0, 8)) : "—"}</td>
