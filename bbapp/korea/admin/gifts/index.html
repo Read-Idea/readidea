@@ -960,14 +960,16 @@
       btn.disabled = false;
     }
   }
-  // 수령 전 취소 — admin_gifts_all_admin(migration_222) UPDATE 정책이 이미 커버, 행은 지우지
-  // 않고 상태만 바꿔서 기록을 남긴다.
+  // 수령 전 취소 — cancel_admin_gift_pending(migration_234). 전에는 admin_gifts 행을 직접
+  // PATCH했지만, 탭형 상자 구조로 바뀌면서 취소 시 혹시 이미 심어둔 상자(world_objects)가
+  // 있으면 같이 지워야 고아 상자가 안 남는다 — 그래서 RPC로 바꿨다(revoke_admin_gift_closet_item과
+  // 같은 "관리자만" 체크 패턴).
   async function cancelGift(id) {
     if (!confirm("이 선물을 취소할까요? (아직 안 받은 선물만 취소할 수 있어요)")) return;
     try {
-      const res = await apiFetch("/rest/v1/admin_gifts?id=eq." + id, {
-        method: "PATCH",
-        body: JSON.stringify({ status: "cancelled", cancelled_at: new Date().toISOString() }),
+      const res = await apiFetch("/rest/v1/rpc/cancel_admin_gift_pending", {
+        method: "POST",
+        body: JSON.stringify({ p_gift_id: id }),
       });
       if (!res.ok) throw new Error(await res.text());
       await loadHistory();
@@ -1044,7 +1046,13 @@
       cancelled: `<span class="badge cancelled">취소됨</span>`,
     };
     body.innerHTML = historyRows.map(r => {
-      const badge = badges[r.status] || r.status;
+      // migration_234(탭형 상자) — pending인데 받는 사람 공간에 자리가 없어서 상자를 못 심은
+      // 경우 report_admin_gift_box_spawn_failed가 찍어둔 플래그. 상태 배지는 그대로 "대기중"을
+      // 유지하고(실제로 아직 선물은 살아있음), 옆에 경고만 덧붙여 관리자가 알아챌 수 있게 한다.
+      const spawnFailed = r.status === "pending" && r.box_spawn_failed_at;
+      const badge = (badges[r.status] || r.status) + (spawnFailed
+        ? ` <span class="badge" style="background:var(--warn-soft); color:var(--warn);" title="받는 사람 공간에 상자를 놓을 빈 칸이 없어요 — 다음 접속 때 자동으로 다시 시도돼요">⚠ 자리 없음</span>`
+        : "");
       const isCloset = r.reward_type === "closet_item";
       const isBuilding = r.reward_type === "building";
       const content = isCloset
