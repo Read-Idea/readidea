@@ -294,9 +294,9 @@
   // ── Supabase 연결 설정 (anon/publishable key — RLS로 보호되는 공개 키, 클라이언트 노출 안전) ──
   const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_CWiW055lJpXG_Z_-oHPLTg_2c4F_SdE";
-  // migration_243의 admin_notifications_all_admin/profiles_select_admin(migration_222에서
-  // 이미 생성됨, 선물 콘솔과 공유)과 같은 2-관리자 목록.
-  const ADMIN_UUIDS = ["69c51722-896d-42eb-98ac-a26d60bac298", "063ed3eb-2ec4-4757-982d-480cbcc9cb2d"];
+  // migration_247(2026-12-28)로 test@t.com 관리자 권한 전면 회수(비밀번호 노출 이력) —
+  // readideadev@gmail.com 단독.
+  const ADMIN_UUIDS = ["69c51722-896d-42eb-98ac-a26d60bac298"];
   const SESSION_KEY = "bb_translation_console_session";
 
   let session = null;
