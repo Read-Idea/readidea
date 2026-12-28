@@ -196,6 +196,20 @@
 
   .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 24px 10px; }
   .soon-card { background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; padding: 24px; text-align: center; color: var(--ink-muted); font-size: 13px; line-height: 1.6; }
+
+  /* ===== 공유 사이드바 내비게이션 (Phase 1, 2026-12-28) — 기존 로직/스타일 변경 없음, 추가만 ===== */
+  .app-shell { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; width: 100%; max-width: 1280px; margin: 0 auto; }
+  .app-nav { flex: 0 1 220px; min-width: 200px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 24px; }
+  .app-nav-brand { font-family: "Sora", "Work Sans", sans-serif; font-size: 14px; font-weight: 700; color: var(--ink); padding: 0 10px; }
+  .app-nav-group { display: flex; flex-direction: column; gap: 2px; }
+  .app-nav-group-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-faint); padding: 0 10px; margin: 0 0 4px; }
+  .app-nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-muted); text-decoration: none; }
+  a.app-nav-item:hover { background: var(--border-soft); color: var(--ink); }
+  .app-nav-item.active { background: var(--accent-soft); color: var(--accent-ink); }
+  .app-nav-item.disabled { color: var(--ink-faint); cursor: default; }
+  .app-nav-soon { font-size: 9.5px; font-weight: 700; color: var(--ink-faint); background: var(--border-soft); border-radius: 999px; padding: 2px 6px; white-space: nowrap; }
+  .app-main { flex: 999 1 560px; min-width: 0; margin: 0; }
+  @media (max-width: 760px) { .app-nav { position: static; flex: 1 1 100%; } }
 </style>
 </head>
 <body>
@@ -230,14 +244,36 @@
 </div>
 
 <!-- 메인 -->
-<div class="wrap" id="mainApp" hidden>
+<div class="app-shell" id="mainApp" hidden>
+  <aside class="app-nav">
+    <div class="app-nav-brand">BBapp 관리자 콘솔</div>
+    <nav class="app-nav-group">
+      <div class="app-nav-group-label">분석 (준비중)</div>
+      <div class="app-nav-item disabled">대시보드<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">사용자 관리<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">사용자 활동<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">사용자 유지<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">유입 분석<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">멤버십 전환<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">구매 분석<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">문의 관리<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">데이터 내보내기<span class="app-nav-soon">준비중</span></div>
+    </nav>
+    <nav class="app-nav-group">
+      <div class="app-nav-group-label">운영 콘솔</div>
+      <a class="app-nav-item" href="../gifts/">선물 보내기</a>
+      <a class="app-nav-item" href="../notifications/">알림 보내기</a>
+      <span class="app-nav-item active">질문 관리</span>
+      <a class="app-nav-item" href="../translations/">번역 콘솔</a>
+    </nav>
+  </aside>
+  <div class="app-main wrap">
   <header class="page-head">
     <div>
       <h1>질문 콘텐츠 관리</h1>
       <p>오늘의 질문 · 가족별 특별 질문 — 초안에서 다듬고, 게시해야만 실제 가족들에게 노출됩니다.</p>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
-      <a class="btn-link" href="https://www.readidea.co.kr/bbapp/korea/admin/translations/" target="_blank" rel="noopener">🌐 번역 리뷰 콘솔</a>
       <button class="ghost" onclick="signOut()">로그아웃</button>
     </div>
   </header>
@@ -374,6 +410,7 @@
       </div>
     </div>
   </section>
+  </div>
 </div>
 
 <script>

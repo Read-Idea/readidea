@@ -208,6 +208,20 @@
   .badge.completed { background: var(--good-soft); color: var(--good); }
 
   .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 24px 10px; }
+
+  /* ===== 공유 사이드바 내비게이션 (Phase 1, 2026-12-28) — 기존 로직/스타일 변경 없음, 추가만 ===== */
+  .app-shell { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; width: 100%; max-width: 1280px; margin: 0 auto; }
+  .app-nav { flex: 0 1 220px; min-width: 200px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 24px; }
+  .app-nav-brand { font-family: "Sora", "Work Sans", sans-serif; font-size: 14px; font-weight: 700; color: var(--ink); padding: 0 10px; }
+  .app-nav-group { display: flex; flex-direction: column; gap: 2px; }
+  .app-nav-group-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-faint); padding: 0 10px; margin: 0 0 4px; }
+  .app-nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-muted); text-decoration: none; }
+  a.app-nav-item:hover { background: var(--border-soft); color: var(--ink); }
+  .app-nav-item.active { background: var(--accent-soft); color: var(--accent-ink); }
+  .app-nav-item.disabled { color: var(--ink-faint); cursor: default; }
+  .app-nav-soon { font-size: 9.5px; font-weight: 700; color: var(--ink-faint); background: var(--border-soft); border-radius: 999px; padding: 2px 6px; white-space: nowrap; }
+  .app-main { flex: 999 1 560px; min-width: 0; margin: 0; }
+  @media (max-width: 760px) { .app-nav { position: static; flex: 1 1 100%; } }
 </style>
 </head>
 <body>
@@ -242,14 +256,36 @@
 </div>
 
 <!-- 메인 -->
-<div class="wrap" id="mainApp" hidden>
+<div class="app-shell" id="mainApp" hidden>
+  <aside class="app-nav">
+    <div class="app-nav-brand">BBapp 관리자 콘솔</div>
+    <nav class="app-nav-group">
+      <div class="app-nav-group-label">분석 (준비중)</div>
+      <div class="app-nav-item disabled">대시보드<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">사용자 관리<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">사용자 활동<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">사용자 유지<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">유입 분석<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">멤버십 전환<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">구매 분석<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">문의 관리<span class="app-nav-soon">준비중</span></div>
+      <div class="app-nav-item disabled">데이터 내보내기<span class="app-nav-soon">준비중</span></div>
+    </nav>
+    <nav class="app-nav-group">
+      <div class="app-nav-group-label">운영 콘솔</div>
+      <span class="app-nav-item active">선물 보내기</span>
+      <a class="app-nav-item" href="../notifications/">알림 보내기</a>
+      <a class="app-nav-item" href="../questions/">질문 관리</a>
+      <a class="app-nav-item" href="../translations/">번역 콘솔</a>
+    </nav>
+  </aside>
+  <div class="app-main wrap">
   <header class="page-head">
     <div>
       <h1>선물 관리</h1>
       <p>재화(잎/블루베리), 옷장(아웃핏/악세사리) 또는 건물을 받는 사람 1명에게 보냅니다. 옷장 선물은 개인 계정에 영구히 귀속되고, 건물 선물은 받는 사람이 직접 배치해야 완료되니 수신자를 보내기 전에 꼭 확인하세요.</p>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
-      <a class="btn-link" href="https://www.readidea.co.kr/bbapp/korea/admin/translations/" target="_blank" rel="noopener">🌐 번역 리뷰 콘솔</a>
       <button class="ghost" onclick="signOut()">로그아웃</button>
     </div>
   </header>
@@ -387,6 +423,7 @@
         <tbody id="historyBody"><tr><td colspan="7" class="empty-state">불러오는 중…</td></tr></tbody>
       </table>
     </div>
+  </div>
   </div>
 </div>
 
