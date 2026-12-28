@@ -89,16 +89,33 @@
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
   .card .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border-soft); gap: 10px; flex-wrap: wrap; }
   .card .card-head h2 { font-size: 15px; }
+  .card .card-head .count { font-size: 12px; color: var(--ink-faint); font-weight: 500; }
   .card .card-body-pad { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
   table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   table.data-table th, table.data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
   table.data-table th { color: var(--ink-faint); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+  table.data-table .num-cell { font-family: "JetBrains Mono", monospace; }
   .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 24px 10px; }
   .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
   .pill.soon { background: var(--warn-soft); color: var(--warn); }
   .pill.overdue { background: var(--danger-soft); color: var(--danger); }
   .pill.ok { background: var(--neutral-soft); color: var(--neutral); }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 760px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .kpi-card .num { font-family: "JetBrains Mono", monospace; font-size: 24px; font-weight: 700; color: var(--ink); }
+  .kpi-card .label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+
+  .bar-list { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: grid; grid-template-columns: 120px 1fr 70px; align-items: center; gap: 10px; font-size: 12.5px; }
+  .bar-row .lbl { color: var(--ink-muted); font-weight: 600; }
+  .bar-track { background: var(--border-soft); border-radius: 999px; height: 10px; overflow: hidden; }
+  .bar-fill { background: var(--accent); height: 100%; border-radius: 999px; }
+  .bar-row .val { text-align: right; font-family: "JetBrains Mono", monospace; color: var(--ink-faint); }
+
+  .safety-note.info-tone { background: var(--info-soft); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 
   /* ===== 공유 사이드바 내비게이션 (Phase 1, 2026-12-28) ===== */
   .app-shell { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; width: 100%; max-width: 1280px; margin: 0 auto; }
@@ -174,7 +191,7 @@
   <header class="page-head">
     <div>
       <h1>사용자 관리</h1>
-      <p>지금은 탈퇴(삭제) 예약 계정 목록만 제공해요. 유저 검색·상세·정지 같은 나머지 기능은 아직 없어요.</p>
+      <p>탈퇴(삭제) 예약 계정 목록과 가족 역할 분포를 제공해요. 유저 검색·상세·정지 같은 나머지 기능은 아직 없어요.</p>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
       <button class="ghost" onclick="signOut()">로그아웃</button>
@@ -194,6 +211,24 @@
       <table class="data-table" id="reqTable">
         <thead><tr><th>닉네임</th><th>이메일</th><th>신청일</th><th>삭제 예정일</th><th>상태</th></tr></thead>
         <tbody id="reqBody"><tr><td colspan="5" class="empty-state">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>가족 역할 분포</h2>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="count" id="familyCount"></span>
+        <button class="ghost" onclick="loadFamilyRoles()">새로고침</button>
+      </div>
+    </div>
+    <div class="card-body-pad">
+      <div class="safety-note info-tone"><span class="ic">ℹ️</span><div><b>새 컬럼 없이 가족나무(<code>spaces.family_tree</code>)를 그대로 읽어요.</b> 가족나무를 한 번도 저장하지 않은 공간의 멤버는 역할 미배정으로 집계돼요(2026-12-29 되돌린 Track A2와 달리 중복 컬럼이 아니라 이미 있는 데이터예요).</div></div>
+      <div class="kpi-row" id="familyKpiRow"></div>
+      <table class="data-table" id="familyTable">
+        <thead><tr><th>공간</th><th>부모 줄</th><th>자녀 줄</th></tr></thead>
+        <tbody id="familyBody"><tr><td colspan="3" class="empty-state">불러오는 중…</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -358,6 +393,7 @@
     document.getElementById("loginScreen").hidden = true;
     document.getElementById("mainApp").hidden = false;
     loadRequests();
+    loadFamilyRoles();
   }
 
   // ── REST/RPC 공통 헬퍼 ──
@@ -411,6 +447,41 @@
     } catch (e) {
       showGlobalError("목록을 불러오지 못했어요: " + e.message);
       body.innerHTML = '<tr><td colspan="5" class="empty-state">불러오기 실패</td></tr>';
+    }
+  }
+
+  // ── 가족 역할 분포 (admin_family_role_breakdown RPC, migration_261) ──
+  function fmtNum(n) {
+    if (n === null || n === undefined) return "—";
+    return Number(n).toLocaleString("ko-KR");
+  }
+
+  async function loadFamilyRoles() {
+    const body = document.getElementById("familyBody");
+    body.innerHTML = '<tr><td colspan="3" class="empty-state">불러오는 중…</td></tr>';
+    try {
+      const res = await apiFetch("/rest/v1/rpc/admin_family_role_breakdown", { method: "POST", body: JSON.stringify({}) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || ("HTTP " + res.status));
+
+      document.getElementById("familyCount").textContent = fmtNum(data.spaces_with_tree_saved) + "/" + fmtNum(data.total_spaces) + "개 공간";
+      document.getElementById("familyKpiRow").innerHTML = `
+        <div class="kpi-card"><div class="num">${fmtNum(data.spaces_with_tree_saved)}</div><div class="label">가족나무 저장한 공간</div></div>
+        <div class="kpi-card"><div class="num">${fmtNum(data.total_parent_placements)}</div><div class="label">부모 줄 배치 수</div></div>
+        <div class="kpi-card"><div class="num">${fmtNum(data.total_child_placements)}</div><div class="label">자녀 줄 배치 수</div></div>
+      `;
+
+      const rows = data.by_space || [];
+      body.innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td>${escapeHtml(r.space_name || "—")}</td>
+          <td class="num-cell">${fmtNum(r.parent_count)}</td>
+          <td class="num-cell">${fmtNum(r.child_count)}</td>
+        </tr>
+      `).join("") : '<tr><td colspan="3" class="empty-state">가족나무를 저장한 공간이 없어요</td></tr>';
+    } catch (e) {
+      showGlobalError("가족 역할 분포를 불러오지 못했어요: " + e.message);
+      body.innerHTML = '<tr><td colspan="3" class="empty-state">불러오기 실패</td></tr>';
     }
   }
 

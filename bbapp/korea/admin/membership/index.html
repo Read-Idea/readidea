@@ -114,6 +114,7 @@
   .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; letter-spacing: 0.2px; white-space: nowrap; }
   .badge.new { background: var(--good-soft); color: var(--good); }
   .badge.renewal { background: var(--info-soft); color: var(--info); }
+  .badge.pending { background: var(--neutral-soft); color: var(--neutral); }
 
   .empty-state { text-align: center; color: var(--ink-faint); font-size: 13px; padding: 24px 10px; }
 
@@ -233,6 +234,26 @@
         <thead><tr><th>날짜</th><th>공간</th><th>플랫폼</th><th>플랜</th><th>금액</th><th>구분</th></tr></thead>
         <tbody id="historyBody"><tr><td colspan="6" class="empty-state">불러오는 중…</td></tr></tbody>
       </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>체험 → 전환 퍼널</h2><span class="count" id="trialCount"></span></div>
+    <div class="card-body-pad">
+      <div class="safety-note"><span class="ic">ℹ️</span><div><b>2026-12-29부터 집계 시작.</b> 체험 시작 시각(<code>premium_trial_started_at</code>, Track A1)을 그날 처음 기록하기 시작해서, 그 이전에 이미 체험을 쓴 공간은 포함되지 않아요. 지금 0건으로 보여도 전환이 없다는 뜻이 아니라, 신규 체험 건부터 쌓이기 시작한다는 뜻이에요.</div></div>
+      <div class="kpi-row" id="trialKpiRow"></div>
+      <table class="data-table" id="trialTable">
+        <thead><tr><th>체험 시작</th><th>공간</th><th>상태</th></tr></thead>
+        <tbody id="trialBody"><tr><td colspan="3" class="empty-state">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>연령대 분포</h2><span class="count" id="ageCount"></span></div>
+    <div class="card-body-pad">
+      <div class="safety-note"><span class="ic">ℹ️</span><div><b>생일을 입력한 유저만 집계돼요.</b> 계정 화면에서 선택 입력이라 지금은 테스트 단계 표본이 작아서 전체 중 일부만 채워져 있어요 — 구조적으로 못 채우는 게 아니라, 실유저가 늘고 가족나무를 쓰기 시작하면 자연히 늘어날 항목이에요.</div></div>
+      <div class="bar-list" id="ageBars"></div>
     </div>
   </div>
   </div>
@@ -447,16 +468,56 @@
     }).join("");
   }
 
+  async function fetchRpc(name) {
+    const res = await apiFetch("/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify({}) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || ("HTTP " + res.status));
+    return data;
+  }
+
   async function loadData() {
     showGlobalError(null);
     try {
-      const res = await apiFetch("/rest/v1/rpc/admin_membership_overview", { method: "POST", body: JSON.stringify({}) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || ("HTTP " + res.status));
-      renderAll(data);
+      const [overview, trial, age] = await Promise.all([
+        fetchRpc("admin_membership_overview"),
+        fetchRpc("admin_trial_conversion_funnel"),
+        fetchRpc("admin_age_distribution"),
+      ]);
+      renderAll(overview);
+      renderTrial(trial);
+      renderAge(age);
     } catch (e) {
       showGlobalError("데이터를 불러오지 못했어요: " + e.message);
     }
+  }
+
+  function renderTrial(data) {
+    const started = data.trial_started_count || 0;
+    const converted = data.trial_converted_count || 0;
+    const rate = started ? Math.round((converted / started) * 100) : null;
+    document.getElementById("trialCount").textContent = fmtNum(started) + "건";
+    document.getElementById("trialKpiRow").innerHTML = `
+      <div class="kpi-card"><div class="num">${fmtNum(started)}</div><div class="label">체험 시작</div></div>
+      <div class="kpi-card"><div class="num">${fmtNum(converted)}</div><div class="label">전환(실결제)</div></div>
+      <div class="kpi-card"><div class="num">${rate === null ? "—" : rate + "%"}</div><div class="label">전환율</div></div>
+      <div class="kpi-card"><div class="num" style="font-size:16px;">${data.avg_days_trial_to_conversion != null ? Number(data.avg_days_trial_to_conversion).toFixed(1) + "일" : "—"}</div><div class="label">평균 전환 소요</div></div>
+    `;
+    const rows = data.recent_trial_starts || [];
+    document.getElementById("trialBody").innerHTML = rows.length ? rows.map(r => `
+      <tr>
+        <td>${fmtDate(r.trial_started_at)}</td>
+        <td>${escapeHtml(r.space_name || "—")}</td>
+        <td>${r.converted ? '<span class="badge renewal">전환됨</span>' : '<span class="badge pending">체험중/미전환</span>'}</td>
+      </tr>
+    `).join("") : '<tr><td colspan="3" class="empty-state">데이터 없음(2026-12-29부터 집계 시작)</td></tr>';
+  }
+
+  function renderAge(data) {
+    document.getElementById("ageCount").textContent = fmtNum(data.birthday_set_count) + "/" + fmtNum(data.total_users) + "명";
+    const rows = Object.entries(data.by_decade || {})
+      .map(([decade, cnt]) => ({ decade, cnt }))
+      .sort((a, b) => Number(a.decade) - Number(b.decade));
+    renderBarList("ageBars", rows, r => r.decade + "대", r => r.cnt);
   }
 
   function renderAll(data) {
