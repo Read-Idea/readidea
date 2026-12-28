@@ -435,7 +435,7 @@
   // readideadev@gmail.com 단독. RLS(admin_gifts_all_admin 등)가 실제 보안 경계고 이건 UI
   // 게이트일 뿐이지만, 둘 다 같은 목록이어야 "로그인은 되는데 전부 빈 화면"이 안 생긴다.
   const ADMIN_UUIDS = ["69c51722-896d-42eb-98ac-a26d60bac298"];
-  const SESSION_KEY = "bb_translation_console_session";
+  const SESSION_KEY = "bb_admin_console_session";
 
   let session = null;
   let pickMode = "user"; // 'user' | 'space'
@@ -510,7 +510,7 @@
     document.getElementById("loginScreen").hidden = false;
   }
 
-  const OAUTH_VERIFIER_KEY = "bb_translation_console_oauth_verifier";
+  const OAUTH_VERIFIER_KEY = "bb_admin_console_oauth_verifier";
   function base64UrlEncode(bytes) {
     let str = btoa(String.fromCharCode(...bytes));
     return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

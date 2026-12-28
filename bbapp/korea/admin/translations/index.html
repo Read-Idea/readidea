@@ -486,7 +486,7 @@
   const SUPABASE_URL = "https://jwuwuhmoivitdzpudrjh.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_CWiW055lJpXG_Z_-oHPLTg_2c4F_SdE";
   const ADMIN_UUID = "69c51722-896d-42eb-98ac-a26d60bac298";
-  const SESSION_KEY = "bb_translation_console_session";
+  const SESSION_KEY = "bb_admin_console_session";
 
   const STATUS_META = {
     none:     { label: "없음",        cls: "none" },
@@ -650,7 +650,7 @@
   }
 
   // ── Auth (Google OAuth, PKCE — SDK 없이 raw fetch) ──
-  const OAUTH_VERIFIER_KEY = "bb_translation_console_oauth_verifier";
+  const OAUTH_VERIFIER_KEY = "bb_admin_console_oauth_verifier";
   function base64UrlEncode(bytes) {
     let str = btoa(String.fromCharCode(...bytes));
     return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
