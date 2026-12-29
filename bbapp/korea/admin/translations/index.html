@@ -199,10 +199,10 @@
   tbody tr:hover:not(.group-header) { background: var(--border-soft); }
   .key-cell { white-space: normal; overflow-wrap: anywhere; }
   .key-cell .screen-tag { display: block; font-size: 11px; color: var(--ink-faint); margin-top: 3px; }
-  .ko-cell { color: var(--ink-muted); max-width: 190px; }
-  .en-cell { max-width: 220px; }
+  .ko-cell { color: var(--ink-muted); max-width: 190px; overflow-wrap: anywhere; }
+  .en-cell { max-width: 220px; overflow-wrap: anywhere; }
   .en-current { color: var(--ink); }
-  .en-proposed-wrap { display: flex; flex-direction: column; gap: 6px; max-width: 230px; }
+  .en-proposed-wrap { display: flex; flex-direction: column; gap: 6px; max-width: 230px; overflow-wrap: anywhere; }
   .en-proposed-text { color: var(--accent-ink); font-weight: 500; }
   .en-empty { color: var(--ink-faint); font-style: italic; }
   textarea.edit-box {
