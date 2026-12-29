@@ -121,6 +121,7 @@
   .badge.live { background: var(--good-soft); color: var(--good); }
   .badge.draft { background: var(--neutral-soft); color: var(--neutral); }
   .badge.hidden { background: var(--danger-soft); color: var(--danger); }
+  .badge.info { background: var(--info-soft); color: var(--info); }
 
   ul.item-list { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow-y: auto; }
   ul.item-list li {
@@ -285,6 +286,7 @@
     <button onclick="showTab(event,'tab-mc')">스페셜라운드 · 객관식</button>
     <button onclick="showTab(event,'tab-draw')">스페셜라운드 · 그림주제</button>
     <button onclick="showTab(event,'tab-family')"><span class="dot" style="background:var(--accent)"></span>가족별 특별 질문</button>
+    <button onclick="showTab(event,'tab-post')"><span class="dot" style="background:var(--info)"></span>우체국 편지함</button>
   </nav>
 
   <!-- ── 오늘의 질문 ── -->
@@ -408,6 +410,19 @@
       <div class="btn-row">
         <button class="btn primary" id="familySendBtn" onclick="familySend()">이 가족 큐에 추가</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ── 우체국 편지함 (2026-12-30 추가) ── -->
+  <section class="panel" id="tab-post">
+    <div class="safety-note info-tone"><span class="ic">✉️</span><div><b>열람·분류 전용이에요.</b> 편지의 내용과 보낸 사람은 여기서 고치거나 지울 수 없고, <b>검토됨</b>/<b>채택됨</b> 두 표시만 토글할 수 있어요. 보낸 사람은 닉네임으로만 보이고 이메일은 노출되지 않아요. 양방향 발신 기능이 아니라 향후 "오늘의 질문" 기획 참고용 제안함이에요(보낸 사람도 자기 편지를 다시 볼 수 없어요).</div></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>받은 편지함</h2>
+        <span class="count" id="postCount">불러오는 중…</span>
+      </div>
+      <ul class="item-list" id="postList"><li class="empty-state" style="display:block;">불러오는 중…</li></ul>
     </div>
   </section>
   </div>
@@ -580,7 +595,7 @@
     }
     document.getElementById("loginScreen").hidden = true;
     document.getElementById("mainApp").hidden = false;
-    await Promise.all([loadSagaTab(), loadMcTab(), loadDrawTab()]);
+    await Promise.all([loadSagaTab(), loadMcTab(), loadDrawTab(), loadPostTab()]);
   }
 
   // ── REST/RPC 공통 헬퍼 ──
@@ -1129,6 +1144,51 @@
       document.getElementById("familyNewEn").value = "";
       await loadFamilyQueue();
     } catch (e) { alert("전송 실패: " + e.message); }
+  }
+
+  // ── 우체국 편지함 ──
+  let postLetters = [];
+  async function loadPostTab() {
+    try {
+      postLetters = await rpc("admin_list_post_office_letters", {});
+      renderPostList();
+    } catch (e) { showGlobalError("편지함을 못 불러왔어요: " + e.message); }
+  }
+  function renderPostList() {
+    const unreviewed = postLetters.filter(r => !r.reviewed).length;
+    document.getElementById("postCount").textContent = "전체 " + postLetters.length + "건 · 미검토 " + unreviewed + "건";
+    const list = document.getElementById("postList");
+    if (postLetters.length === 0) {
+      list.innerHTML = `<li class="empty-state" style="display:block;">아직 받은 편지가 없어요.</li>`;
+      return;
+    }
+    list.innerHTML = postLetters.map(r => {
+      const pills = (r.reviewed ? `<span class="badge info">검토됨</span>` : `<span class="badge draft">미검토</span>`)
+        + (r.used ? `<span class="badge live">채택됨</span>` : "");
+      return `<li>
+        <div class="reorder-slot" title="${escapeHtml(r.nickname)}">${escapeHtml(r.nickname).slice(0, 2)}</div>
+        <div class="txt">
+          <span class="ko">${escapeHtml(r.content)}</span>
+          <span class="en locked" style="opacity:1;">${(r.created_at || "").slice(0, 16).replace("T", " ")} · ${pills}</span>
+        </div>
+        <div class="row-actions">
+          <button class="icon-btn" onclick="postToggleReviewed('${r.id}', ${r.reviewed})">${r.reviewed ? "검토 해제" : "검토됨으로 표시"}</button>
+          <button class="icon-btn" onclick="postToggleUsed('${r.id}', ${r.used})">${r.used ? "채택 해제" : "채택됨으로 표시"}</button>
+        </div>
+      </li>`;
+    }).join("");
+  }
+  async function postToggleReviewed(id, current) {
+    try {
+      await rpc("admin_mark_post_office_letter", { p_id: id, p_reviewed: !current, p_used: null });
+      await loadPostTab();
+    } catch (e) { alert("처리 실패: " + e.message); }
+  }
+  async function postToggleUsed(id, current) {
+    try {
+      await rpc("admin_mark_post_office_letter", { p_id: id, p_reviewed: null, p_used: !current });
+      await loadPostTab();
+    } catch (e) { alert("처리 실패: " + e.message); }
   }
 
   // ── 시작 ──
