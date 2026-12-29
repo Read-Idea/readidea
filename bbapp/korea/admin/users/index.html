@@ -191,7 +191,7 @@
   <header class="page-head">
     <div>
       <h1>사용자 관리</h1>
-      <p>탈퇴(삭제) 예약 계정 목록과 가족 역할 분포를 제공해요. 유저 검색·상세·정지 같은 나머지 기능은 아직 없어요.</p>
+      <p>탈퇴(삭제) 예약 계정 목록, 가족 역할 분포, 유저 검색·상세를 제공해요. 계정 정지는 아직 없어요(별도 작업 예정).</p>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
       <button class="ghost" onclick="signOut()">로그아웃</button>
@@ -201,6 +201,22 @@
   <div class="login-msg error" id="globalError" hidden></div>
 
   <div class="safety-note"><span class="ic">⚠️</span><div><b>지금은 조회만 됩니다(2026-12-28).</b> 설정에서 탈퇴를 누르면 즉시 삭제가 아니라 30일 유예기간 예약만 걸리고(<code>migration_077</code>), 그 기간이 지나면 매일 새벽 3시(UTC) 자동으로 실제 삭제돼요. 이 화면은 그 예약 목록을 보여주기만 해요 — "지금 바로 삭제"처럼 되돌릴 수 없는 수동 액션은 이번 범위에 없고, 필요해지면 별도 운영 콘솔로 분리해서 안전장치와 함께 만들 예정이에요.</div></div>
+
+  <div class="card">
+    <div class="card-head"><h2>유저 검색</h2></div>
+    <div class="card-body-pad">
+      <div class="safety-note info-tone"><span class="ic">ℹ️</span><div><b>닉네임 또는 서포트ID(친구코드)로만 검색해요(2026-12-29).</b> 이메일 등 민감정보가 있는 테이블은 검색 단계부터 전혀 조회하지 않아요. 상세보기도 같은 원칙 — 이메일/국가/생일은 노출하지 않아요.</div></div>
+      <div class="cond-row" style="gap:8px;">
+        <input type="text" id="userSearchInput" placeholder="닉네임 또는 서포트ID 입력" style="flex:1; min-width:160px; border:1px solid var(--border); background:var(--surface-raised); color:var(--ink); border-radius:8px; padding:10px 12px; font-size:14px; font-family:inherit;" onkeydown="if(event.key==='Enter') runUserSearch();">
+        <button class="btn primary" style="background:var(--accent); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:600; cursor:pointer;" onclick="runUserSearch()">검색</button>
+      </div>
+      <table class="data-table" id="userSearchTable" hidden>
+        <thead><tr><th>닉네임</th><th>서포트ID</th><th>레벨</th><th>가입일</th><th></th></tr></thead>
+        <tbody id="userSearchBody"></tbody>
+      </table>
+      <div id="userDetailPane"></div>
+    </div>
+  </div>
 
   <div class="card">
     <div class="card-head">
@@ -447,6 +463,74 @@
     } catch (e) {
       showGlobalError("목록을 불러오지 못했어요: " + e.message);
       body.innerHTML = '<tr><td colspan="5" class="empty-state">불러오기 실패</td></tr>';
+    }
+  }
+
+  // ── 유저 검색/상세 (admin_user_search/admin_user_detail RPC, migration_264) ──
+  async function runUserSearch() {
+    showGlobalError(null);
+    const q = document.getElementById("userSearchInput").value.trim();
+    const table = document.getElementById("userSearchTable");
+    const body = document.getElementById("userSearchBody");
+    document.getElementById("userDetailPane").innerHTML = "";
+    if (!q) { table.hidden = true; return; }
+    table.hidden = false;
+    body.innerHTML = '<tr><td colspan="5" class="empty-state">검색 중…</td></tr>';
+    try {
+      const res = await apiFetch("/rest/v1/rpc/admin_user_search", { method: "POST", body: JSON.stringify({ p_query: q }) });
+      const rows = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((rows && rows.message) || ("HTTP " + res.status));
+      if (!rows || !rows.length) {
+        body.innerHTML = '<tr><td colspan="5" class="empty-state">검색 결과가 없어요</td></tr>';
+        return;
+      }
+      body.innerHTML = rows.map(r => `
+        <tr>
+          <td>${escapeHtml(r.nickname) || "—"}</td>
+          <td class="num-cell">${escapeHtml(r.friend_code) || "—"}</td>
+          <td class="num-cell">${fmtNum(r.level)}</td>
+          <td>${fmtDate(r.created_at)}</td>
+          <td><button class="ghost" onclick="showUserDetail('${r.id}')">상세보기</button></td>
+        </tr>
+      `).join("");
+    } catch (e) {
+      showGlobalError("검색에 실패했어요: " + e.message);
+      body.innerHTML = '<tr><td colspan="5" class="empty-state">검색 실패</td></tr>';
+    }
+  }
+
+  async function showUserDetail(userId) {
+    const pane = document.getElementById("userDetailPane");
+    pane.innerHTML = '<div class="empty-state">불러오는 중…</div>';
+    try {
+      const res = await apiFetch("/rest/v1/rpc/admin_user_detail", { method: "POST", body: JSON.stringify({ p_user_id: userId }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((d && d.message) || ("HTTP " + res.status));
+      const premiumLabel = d.in_trial ? "무료체험 중(근사치)" : (d.premium_active ? "프리미엄 활성" : "무료");
+      pane.innerHTML = `
+        <div class="card" style="margin-top:14px;">
+          <div class="card-head"><h2>${escapeHtml(d.nickname) || "—"}</h2><span class="count">서포트ID ${escapeHtml(d.friend_code) || "—"}</span></div>
+          <div class="card-body-pad">
+            <div class="kpi-row">
+              <div class="kpi-card"><div class="num">${fmtNum(d.level)}</div><div class="label">레벨</div></div>
+              <div class="kpi-card"><div class="num">${fmtNum(d.streak_count)}</div><div class="label">연속출석</div></div>
+              <div class="kpi-card"><div class="num">${fmtNum(d.space_count)}</div><div class="label">소속 공간 수</div></div>
+              <div class="kpi-card"><div class="num" style="font-size:15px;">${escapeHtml(premiumLabel)}</div><div class="label">구독 상태</div></div>
+            </div>
+            <table class="data-table">
+              <tbody>
+                <tr><th>가입일</th><td>${fmtDate(d.created_at)}</td></tr>
+                <tr><th>마지막 출석일</th><td>${d.streak_last_date || "—"}</td></tr>
+                <tr><th>나뭇잎 / 블루베리 / 하트 / 방패</th><td class="num-cell">${fmtNum(d.leaf)} / ${fmtNum(d.blueberries)} / ${fmtNum(d.hearts)} / ${fmtNum(d.shields)}</td></tr>
+                <tr><th>구독 만료일</th><td>${d.premium_expires_at ? fmtDate(d.premium_expires_at) : "—"}</td></tr>
+                <tr><th>코스메틱 보유 수</th><td class="num-cell">${(d.cosmetic_items || []).length}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      pane.innerHTML = `<div class="login-msg error">상세 정보를 불러오지 못했어요: ${escapeHtml(e.message)}</div>`;
     }
   }
 
