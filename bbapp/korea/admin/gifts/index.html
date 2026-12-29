@@ -617,7 +617,7 @@
     document.getElementById("modeUserBtn").classList.toggle("active", mode === "user");
     document.getElementById("modeSpaceBtn").classList.toggle("active", mode === "space");
     document.getElementById("pickSearchInput").value = "";
-    document.getElementById("pickSearchInput").placeholder = mode === "user" ? "닉네임으로 검색 (2글자 이상)" : "공간(가족) 이름으로 검색 (2글자 이상)";
+    document.getElementById("pickSearchInput").placeholder = mode === "user" ? "닉네임 또는 서포트ID로 검색 (2글자 이상)" : "공간(가족) 이름으로 검색 (2글자 이상)";
     pickResults = []; pickSubResults = []; pickPrimarySelected = null;
     renderPickResults();
     document.getElementById("pickSubRow").hidden = true;
@@ -632,7 +632,7 @@
     if (q.length < 2) { pickResults = []; renderPickResults(); return; }
     try {
       const path = pickMode === "user"
-        ? "/rest/v1/profiles?select=id,nickname&nickname=ilike.*" + encodeURIComponent(q) + "*&order=nickname.asc&limit=20"
+        ? "/rest/v1/profiles?select=id,nickname,friend_code&or=(nickname.ilike.*" + encodeURIComponent(q) + "*,friend_code.ilike.*" + encodeURIComponent(q) + "*)&order=nickname.asc&limit=20"
         : "/rest/v1/spaces?select=id,name&name=ilike.*" + encodeURIComponent(q) + "*&order=name.asc&limit=20";
       const res = await apiFetch(path);
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -647,7 +647,11 @@
       const label = pickMode === "user" ? r.nickname : r.name;
       const sel = pickPrimarySelected && pickPrimarySelected.id === r.id ? "selected" : "";
       const initial = (label || "?").slice(0, 1);
-      return `<span class="pick-chip ${sel}" onclick="selectPrimary('${r.id}','${escapeHtml(label).replace(/'/g, "\\'")}')"><span class="avatar">${escapeHtml(initial)}</span>${escapeHtml(label)}</span>`;
+      // 서포트ID(friend_code)는 검색/구분용 표시일 뿐 — selectPrimary로 넘기는 값(label)은
+      // 그대로 순수 닉네임만 유지한다(recipient.nickname이 보낼 때 알림 문구 등에 쓰이므로
+      // 코드가 섞여 들어가면 안 됨).
+      const codeHint = pickMode === "user" && r.friend_code ? ` <small style="opacity:.6">(${escapeHtml(r.friend_code)})</small>` : "";
+      return `<span class="pick-chip ${sel}" onclick="selectPrimary('${r.id}','${escapeHtml(label).replace(/'/g, "\\'")}')"><span class="avatar">${escapeHtml(initial)}</span>${escapeHtml(label)}${codeHint}</span>`;
     }).join("");
   }
   async function selectPrimary(id, name) {
