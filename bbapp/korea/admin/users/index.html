@@ -117,6 +117,18 @@
 
   .safety-note.info-tone { background: var(--info-soft); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 
+  /* ===== 계정 정지(migration_271, 2026-12-30) ===== */
+  .suspension-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
+  .suspension-status { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .suspension-status .pill.banned { background: var(--danger-soft); color: var(--danger); }
+  .suspension-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .action-btn {
+    appearance: none; font: inherit; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 5px 9px;
+    cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted); white-space: nowrap;
+  }
+  .action-btn.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); color: var(--danger); }
+  .action-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
   /* ===== 공유 사이드바 내비게이션 (Phase 1, 2026-12-28) ===== */
   .app-shell { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; width: 100%; max-width: 1280px; margin: 0 auto; }
   .app-nav { flex: 0 1 220px; min-width: 200px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 24px; }
@@ -526,11 +538,71 @@
                 <tr><th>코스메틱 보유 수</th><td class="num-cell">${(d.cosmetic_items || []).length}</td></tr>
               </tbody>
             </table>
+            ${renderSuspensionBox(d)}
           </div>
         </div>
       `;
     } catch (e) {
       pane.innerHTML = `<div class="login-msg error">상세 정보를 불러오지 못했어요: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  // ── 계정 정지/해제 (admin_set_user_suspension RPC, migration_271) ──
+  // 기존 데이터(재화/공간/나무 등)는 전혀 안 건드림 — auth.users.banned_until + 세션 회수 +
+  // 감사로그(admin_suspension_log)만. 즉시 차단은 "다음 로그인/토큰갱신부터"이고, 이미 발급된
+  // 토큰은 자연만료 전까지 유효할 수 있음(서버 설계 의도, migration_271 주석 참고).
+  function renderSuspensionBox(d) {
+    const isPermanentLooking = d.banned_until && (new Date(d.banned_until).getTime() - Date.now()) > 1000 * 60 * 60 * 24 * 365 * 10;
+    const isBanned = d.banned_until && new Date(d.banned_until).getTime() > Date.now();
+    const statusHtml = isBanned
+      ? `<span class="pill banned">정지 중</span><span>${isPermanentLooking ? "영구 정지" : "해제: " + fmtDate(d.banned_until)}</span>`
+      : `<span class="pill ok">정지 상태 아님</span>`;
+    const actionsHtml = isBanned
+      ? `<button class="action-btn" onclick="unbanUser('${d.id}')">정지 해제</button>`
+      : `
+        <button class="action-btn danger" onclick="suspendUser('${d.id}','1d')">1일 정지</button>
+        <button class="action-btn danger" onclick="suspendUser('${d.id}','7d')">7일 정지</button>
+        <button class="action-btn danger" onclick="suspendUser('${d.id}','30d')">30일 정지</button>
+        <button class="action-btn danger" onclick="suspendUser('${d.id}','permanent')">영구 정지</button>
+      `;
+    return `
+      <div class="suspension-box">
+        <div class="suspension-status">${statusHtml}</div>
+        <div class="suspension-actions">${actionsHtml}</div>
+      </div>
+    `;
+  }
+
+  async function suspendUser(userId, duration) {
+    const labelMap = { "1d": "1일", "7d": "7일", "30d": "30일", "permanent": "영구" };
+    if (!confirm(`정말로 이 유저를 ${labelMap[duration]} 정지할까요? 로그인이 막히고(기존 세션도 곧 끊겨요), 보유 데이터는 전혀 건드리지 않아요.`)) return;
+    showGlobalError(null);
+    try {
+      const res = await apiFetch("/rest/v1/rpc/admin_set_user_suspension", {
+        method: "POST",
+        body: JSON.stringify({ p_user_id: userId, p_action: "suspend", p_duration: duration, p_reason: null }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.message) || ("HTTP " + res.status));
+      await showUserDetail(userId);
+    } catch (e) {
+      showGlobalError("정지에 실패했어요: " + e.message);
+    }
+  }
+
+  async function unbanUser(userId) {
+    if (!confirm("정지를 해제할까요?")) return;
+    showGlobalError(null);
+    try {
+      const res = await apiFetch("/rest/v1/rpc/admin_set_user_suspension", {
+        method: "POST",
+        body: JSON.stringify({ p_user_id: userId, p_action: "unban", p_duration: null, p_reason: null }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.message) || ("HTTP " + res.status));
+      await showUserDetail(userId);
+    } catch (e) {
+      showGlobalError("해제에 실패했어요: " + e.message);
     }
   }
 
